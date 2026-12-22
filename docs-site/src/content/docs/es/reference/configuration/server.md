@@ -566,6 +566,7 @@ Cómo una solicitud Chat Completions o Messages puede comunicarse con un proveed
 | Clave | Tipo | Predeterminado | Descripción |
 | --- | --- | --- | --- |
 | `protocols.unrepresentable?` | `"legacy" \| "reject"` | `"legacy"` | `legacy` envía una solicitud cuya ruta deja caer una característica y registra la pérdida en la traza. `reject` lo rechaza con HTTP 400 antes de cualquier envío, nombrando solo las claves de función. |
+| `protocols.forcedToolChoice?` | `"refuse" \| "auto"` | sin definir | Para los modelos Claude que rechazan un `tool_choice` forzado, cuando la elección fuerza una herramienta que ejecuta el cliente. `refuse` responde HTTP 400 antes de cualquier envío; `auto` envía `auto` en su lugar y lo registra en la traza. Sin definir, rechaza salvo para OpenCode 1.x. Consulta [Elección forzada de herramienta en modelos Claude](/es/guides/protocol-paths/#forced-tool-choice-on-claude-models). |
 | `protocols.rollout.nativeChatCombos?` | `boolean` | `false` | Enviar un candidato de chat elegible dentro de un combo de forma nativa desde su propia copia del cuerpo del cliente. |
 | `protocols.rollout.managedMessagesNative?` | `boolean` | `false` | Envía Messages nativo a un proveedor directo Anthropic apto o un hijo Anthropic compatible con clave o oficial en un combo failover estricto sin esfuerzo predeterminado. Las demás estrategias, políticas y reescrituras exclusivas del puente conservan el puente. |
 | `protocols.rollout.managedMessagesNativeOAuth?` | `boolean` | `false` | Nativo Messages para el proveedor `anthropic` OAuth en `api.anthropic.com`, incluyendo grupos de cuentas almacenadas. Requiere `managedMessagesNative`. Para el proveedor `anthropic` establecido, un grupo habilitado proporciona verdadero para banderas nativas ausentes cuando `anthropicAccountPool.nativeMessages` está ausente o verdadero. Los indicadores explícitos falsos/malformados y una preferencia de grupo falso/malformado permanecen desactivados. Otros proveedores y pool-off mantienen el comportamiento de despliegue explícito. Las solicitudes agrupadas elegibles retienen la selección compartida, la afinidad y la recuperación previa de salida limitada. Los UUID de cuenta JSON-string `metadata.user_id` reconocidos están alineados con la credencial OAuth de servicio; se conservan los campos de dispositivo y sesión. |
@@ -584,7 +585,7 @@ Los bloques de protocolo mal formados conservan una directiva nativa deshabilita
 }
 ```
 
-`ocx api policy` muestra los valores resueltos y los cambia a través del proxy de ejecución (`--unrepresentable <legacy|reject>`, `--rollout <switch>=<on|off>`, `--messages <on|off>` para [`apiSurfaces`](#api-surfaces-apisurfaces)). Escribe solo cuando se da una bandera de ajuste. Las páginas API y `PATCH /api/protocols/settings` del panel de control utilizan la misma validación.
+`ocx api policy` muestra los valores resueltos y los cambia a través del proxy de ejecución (`--unrepresentable <legacy|reject>`, `--forced-tool-choice <default|refuse|auto>`, `--rollout <switch>=<on|off>`, `--messages <on|off>` para [`apiSurfaces`](#api-surfaces-apisurfaces)). Escribe solo cuando se da una bandera de ajuste. Las páginas API y `PATCH /api/protocols/settings` del panel de control utilizan la misma validación.
 
 ## Claude Code (`claudeCode`)
 
@@ -824,7 +825,7 @@ Los adaptadores RunTurn también utilizan el sidecar de búsqueda configurado. L
 | --- | --- | --- | --- |
 | `enabled?` | `boolean` | encendido cuando usable | Interruptor maestro. Cuando false, OpenCodex deja de interceptar `web_search` Y la integración Codex escribe `web_search = "disabled"` en `~/.codex/config.toml`. |
 | `backend?` | `"openai" \| "anthropic" \| "xai" \| "gemini" \| "exa"` | `openai` | La selección explícita tiene prioridad; si se omite, se usa `openai`. `anthropic` y `xai` se ejecutan solo cuando están configurados explícitamente; `gemini` y `exa` permanecen reservados hasta que sus ejecutores naveguen. |
-| `model?` | `string` | backend-dependiente | `gpt-5.6-luna` para OpenAI, `claude-sonnet-5` para Anthropic o `grok-4.6` para xAI. `gpt-5.4-mini` explícito heredado migra al inicio. |
+| `model?` | `string` | backend-dependiente | `gpt-6-luna` para OpenAI, `claude-sonnet-5` para Anthropic o `grok-4.6` para xAI. `gpt-5.4-mini` explícito heredado migra al inicio. |
 | `exaApiKey?` | `string` | Ninguno | Clave de operador para el backend `exa`. Solo escritura: las lecturas de administración nunca devuelven el valor almacenado. |
 | `xSearch?` | `object` | omitido | Opt-in exclusivo de xAI para el `x_search` alojado: `enabled`, matrices mutuamente excluyentes `allowedXHandles` / `excludedXHandles` (máximo 20), y `fromDate` / `toDate` en ISO (`YYYY-MM-DD`). |
 | `reasoning?` | `string` | `low` | Esfuerzo de sidecar. `minimal` es rechazado con búsqueda web. |
@@ -842,7 +843,7 @@ Cuatro relojes rigen la búsqueda: base `stallTimeoutSec`, `connectTimeoutMs`, i
 | --- | --- | --- | --- |
 | `enabled?` | `boolean` | encendido cuando usable | Interruptor maestro de descripción de imágenes. |
 | `backend?` | `"openai" \| "anthropic"` | Automático | La selección explícita tiene prioridad; si se omite, se prefiere una credencial Anthropic OAuth almacenada y utilizable y, de lo contrario, `openai`. |
-| `model?` | `string` | backend-dependiente | `gpt-5.6-luna` para OpenAI o `claude-sonnet-5` para Anthropic. |
+| `model?` | `string` | backend-dependiente | `gpt-6-luna` para OpenAI o `claude-sonnet-5` para Anthropic. |
 | `maxDescriptionsPerTurn?` | `number` | `8` | Descripciones nuevas sin acierto de caché admitidas por turno principal. `0` deshabilita las llamadas; los valores no válidos usan el valor predeterminado. |
 | `timeoutMs?` | `number` | `45000` | Traer tiempo fuera. Entero 1-2147483647. |
 

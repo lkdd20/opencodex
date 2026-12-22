@@ -250,6 +250,13 @@ export interface HandleResponsesOptions {
    */
   inboundWire?: InboundWire;
   /**
+   * The original client's User-Agent, which a translating ingress does not forward. Read only by
+   * the forced `tool_choice` compatibility rule (src/protocols/forced-tool-choice.ts).
+   */
+  clientUserAgent?: string | null;
+  /** The original Messages body forces a tool the client runs; read by the same rule. */
+  messagesForcesClientTool?: boolean;
+  /**
    * A Messages `output_config.format` json_schema the shared translator dropped as
    * unrepresentable. Process-local; the Claude CLI adapter refuses it before spawn while other
    * destinations retain the translator's existing drop behavior.
@@ -312,6 +319,8 @@ export interface HandleResponsesOptions {
   callerDirectAuth?: CallerDirectAuth | null;
   /** Internal recursion guard; callers outside this module must not set it. */
   comboAttempt?: boolean;
+  /** Immutable Codex account binding the Combo selected for this bridged child. */
+  comboExpectedCodexAccount?: { namespace: string; accountId: string };
   /** Explicit speeds the selected Combo target permits for this concrete attempt. */
   comboSpeedTiers?: readonly OcxComboSpeedTier[];
   /**

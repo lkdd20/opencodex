@@ -66,7 +66,7 @@ ocx claude
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | 자동 컨텍스트 압축 임곗값(기본값 `829800`). 자동 컨텍스트가 켜져 있을 때만 주입해요 |
 | `ANTHROPIC_MODEL` | `claudeCode.model` (선택 사항) |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL` | `claudeCode.tierModels.haiku ?? claudeCode.smallFastModel` (선택 사항, 기존 `ANTHROPIC_SMALL_FAST_MODEL`도 지원) |
-| `ANTHROPIC_DEFAULT_{OPUS,SONNET,FABLE}_MODEL` | `claudeCode.tierModels.*`. 로컬에서 구독으로 실행할 때 `nativePassthrough`가 켜져 있고 컨텍스트 계산 모드가 기본값인 1M이면, 자동 표기 조건을 충족하는 미설정 슬롯에 네이티브 `claude-opus-5-5[1m]` / `claude-sonnet-5-5[1m]`가 들어갑니다. Fable에는 Claude Code 2.1.290 이상이면 `claude-fable-5-2[1m]`, 버전이 더 낮거나 확인되지 않으면 `claude-fable-5-1[1m]`이 들어갑니다. `claudeCode.contextAccounting`을 `200k`로 설정하면 `[1m]`이 자동으로 붙지 않고 미설정 슬롯은 비어 있습니다. 대시보드의 수동 실행 명령은 Fable 슬롯을 설정한 경우에만 Fable을 내보냅니다. 슬롯이 비어 있으면 명령을 붙여넣은 셸에서 Claude Code가 Fable 모델을 선택합니다. |
+| `ANTHROPIC_DEFAULT_{OPUS,SONNET,FABLE}_MODEL` | `claudeCode.tierModels.*`. 로컬에서 구독으로 실행할 때 `nativePassthrough`가 켜져 있고 컨텍스트 계산 모드가 기본값인 1M이면, 자동 표기 조건을 충족하는 미설정 슬롯에 네이티브 모델이 들어갑니다. Claude Code 2.1.354 이상이면 `claude-opus-5-6[1m]` / `claude-sonnet-5-6[1m]`, 버전이 더 낮거나 확인되지 않으면 `claude-opus-5-5[1m]` / `claude-sonnet-5-5[1m]`입니다. Fable에는 Claude Code 2.1.290 이상이면 `claude-fable-5-2[1m]`, 버전이 더 낮거나 확인되지 않으면 `claude-fable-5-1[1m]`이 들어갑니다. `claudeCode.contextAccounting`을 `200k`로 설정하면 `[1m]`이 자동으로 붙지 않고 미설정 슬롯은 비어 있습니다. 대시보드의 수동 실행 명령은 Fable 슬롯을 설정한 경우에만 Fable을 내보냅니다. 슬롯이 비어 있으면 명령을 붙여넣은 셸에서 Claude Code가 Fable 모델을 선택합니다. |
 | `ANTHROPIC_DEFAULT_{OPUS,SONNET,FABLE,HAIKU}_MODEL_NAME` | OpenCodex가 라우팅 별칭으로 설정한 티어 슬롯의 `/model` 라벨(예: `ocx-claude-native--gpt-6.1-sol` → `gpt-6.1-sol (native)`). launchd 시스템 환경과 셸 훅에도 같은 짝으로 기록합니다. 모델 ID는 별칭 그대로입니다. 직접 설정한 슬롯이나 라벨은 건드리지 않습니다 |
 | `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT` | `alwaysEnableEffort`가 켜져 있으면 `1` (조건부) |
 | `ENABLE_TOOL_SEARCH` | `claudeCode.toolSearch`가 설정된 경우 (조건부, 기본으로는 주입하지 않으며 Claude Code 자체 기본값을 따름) |
@@ -137,6 +137,10 @@ macOS의 자동 연결(`claudeCode.systemEnv`)도 같은 방식으로 판단하�
 자동으로 불러오는 `.zshrc` source hook을 실행 가능한 Claude Code CLI가 `PATH`에 있을 때만 설치해요.
 Claude Code가 없거나 시스템 환경 연동이 비활성화되어 있으면 시작 과정과 `ocx ensure`가 OpenCodex가 추가한
 hook을 제거해요. Claude Desktop은 별도 profile을 사용하며 shell hook 설치를 유발하지 않아요.
+
+Opus와 Sonnet 슬롯을 설정하지 않으면 공유 값은 프록시가 찾은 Claude Code 버전을 따릅니다. 새 셸의 `claude`가 2.1.354보다 오래된 버전이면 `claude-env.sh`가 그 셸의 값을 `claude-opus-5-5[1m]`와 `claude-sonnet-5-5[1m]`로 바꿉니다. 파일을 불러오는 시점의 `PATH`를 기준으로, Claude Code를 실행하지 않고 설치된 파일에서 버전을 읽습니다. 버전을 알 수 없으면 공유 값을 그대로 둡니다. `launchctl`에서만 환경을 받는 앱은 항상 공유 값을 사용합니다. 그런 앱이 오래된 Claude Code를 실행한다면 OpenCodex에서 두 슬롯을 모두 설정하세요. 셸에서 내보낸 값이나, opencodex가 해당 키를 주입하기 전에 `launchctl`로 설정한 값은 여전히 우선하므로, 먼저 그 값을 바꾸거나 제거하세요.
+
+각 슬롯은 따로 처리됩니다. `claude-env.sh`는 OpenCodex에서 설정하지 않았고 값이 자동 값과 정확히 같은 슬롯만 바꿉니다. 직접 내보낸 값은 자동 값과 똑같은 경우가 아니면 그대로 유지됩니다.
 
 설정에서 `claudeCode.systemEnv: false`로 지정하거나 GUI 토글로 끌 수 있어요. 이 기능은 macOS
 전용이며, 다른 플랫폼에서는 `ocx claude`를 사용하세요.

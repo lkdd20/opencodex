@@ -1,7 +1,7 @@
 import { mutatePersistedConfig } from "../config";
 import { projectModelRenames } from "./model-rename-migration";
 import { projectStaleContextWindows } from "./stale-context-window-migration";
-import { projectStaleModelRosters } from "./stale-model-roster-migration";
+import { projectProviderDefaultMoves, projectStaleModelRosters } from "./stale-model-roster-migration";
 import { projectStaleVisionClassifications } from "./stale-vision-classification-migration";
 import { projectStaleNoVisionSeeds } from "./stale-no-vision-seed-migration";
 import { projectDevinCliAuthMode } from "./devin-cli-authmode-migration";
@@ -20,12 +20,33 @@ export function projectStartupConfigRepairs(config: OcxConfig): ReturnType<typeo
   const vision = projectStaleVisionClassifications(windows.config);
   const noVision = projectStaleNoVisionSeeds(vision.config);
   const rosters = projectStaleModelRosters(noVision.config);
-  const devinCli = projectDevinCliAuthMode(rosters.config);
+  const defaults = projectProviderDefaultMoves(rosters.config);
+  const devinCli = projectDevinCliAuthMode(defaults.config);
   return {
     config: devinCli.config,
-    changed: renames.changed || windows.changed || vision.changed || noVision.changed || rosters.changed || devinCli.changed,
-    warnings: [...renames.warnings, ...windows.warnings, ...vision.warnings, ...noVision.warnings, ...rosters.warnings, ...devinCli.warnings],
+    changed: renames.changed || windows.changed || vision.changed || noVision.changed || rosters.changed || defaults.changed || devinCli.changed,
+    warnings: [...renames.warnings, ...windows.warnings, ...vision.warnings, ...noVision.warnings, ...rosters.warnings, ...defaults.warnings, ...devinCli.warnings],
   };
+}
+
+/** Repair one config in place; an already repaired one is left unchanged. */
+export function applyStartupConfigRepairs(config: OcxConfig): boolean {
+  const next = projectStartupConfigRepairs(structuredClone(config));
+  if (next.changed) adoptConfig(config, next.config);
+  return next.changed;
+}
+
+/** A contended lock or failed write is reported like a missing file; its error text may hold private paths. */
+function persistProjection(deps: ModelRenameStartupDeps) {
+  try {
+    return mutatePersistedConfig(fresh => {
+      const next = deps.project(fresh);
+      if (next.changed) adoptConfig(fresh, next.config);
+      return { changed: next.changed, value: next };
+    });
+  } catch {
+    return { status: "unavailable" as const, reason: "write failed" };
+  }
 }
 
 export interface ModelRenameStartupDeps {
@@ -98,11 +119,7 @@ export function runModelRenameStartupMigration(
     for (const warning of projection.warnings) console.warn(`[model-rename-migration] ${warning}`);
     return config;
   }
-  const outcome = mutatePersistedConfig(fresh => {
-    const next = deps.project(fresh);
-    if (next.changed) adoptConfig(fresh, next.config);
-    return { changed: next.changed, value: next };
-  });
+  const outcome = persistProjection(deps);
   if (outcome.status === "unavailable") {
     console.warn(
       `[model-rename-migration] persistence unavailable (${outcome.reason}); applying the renames `

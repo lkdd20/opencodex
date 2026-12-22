@@ -36,12 +36,12 @@ export function manualUpdateFailureGuidance({ bin, args, owner, platform = proce
 const UNTOUCHED_PHASES = new Set(["stage", "verify", "authorize", "swap-backup"]);
 
 /**
- * @param {{ phase?: string; rolledBack?: boolean; pkgName: string; version?: string; tag?: string }} failure
+ * @param {{ phase?: string; rolledBack?: boolean; code?: string; pkgName: string; version?: string; tag?: string; platform?: NodeJS.Platform }} failure
  * @returns {{ previousVersionKept: boolean; lines: string[] }}
  */
-export function npmUpdateFailureGuidance({ phase, rolledBack, pkgName, version, tag }) {
+export function npmUpdateFailureGuidance({ phase, rolledBack, code, pkgName, version, tag, platform = process.platform }) {
   const manual = manualUpdateFailureGuidance({
-    bin: "npm", args: ["install", "-g", "--allow-scripts=bun", pkgName + "@" + (version || tag || "latest")],
+    bin: "npm", args: ["install", "-g", "--allow-scripts=bun", pkgName + "@" + (version || tag || "latest")], platform,
   });
   const kept = UNTOUCHED_PHASES.has(phase ?? "") || rolledBack === true;
   if (!kept) {
@@ -50,6 +50,19 @@ export function npmUpdateFailureGuidance({ phase, rolledBack, pkgName, version, 
       lines: [
         "The previous version was moved aside and could not be put back automatically.",
         "Next: run the \"restore\" command recorded in .ocx-recovery.json next to the package, or follow the manual reinstall steps below.",
+        ...manual,
+      ],
+    };
+  }
+  const permissionDenied = code === "EACCES" || code === "EPERM" || code === "EROFS";
+  if (permissionDenied) {
+    return {
+      previousVersionKept: true,
+      lines: [
+        "The previous version is still installed.",
+        platform === "win32"
+          ? `This user could not write the install folder (${code}). Run the update from an elevated terminal (Run as administrator) or as that folder's owner, or reinstall OpenCodex into a user-writable folder (for example under %APPDATA%\\npm):`
+          : `This user could not write the install folder (${code}). Update it as that folder's owner, or reinstall OpenCodex in a folder this user owns:`,
         ...manual,
       ],
     };
@@ -188,17 +201,3 @@ export function dashboardStopFailureMessage(reason, proxyDown = null, proxyResto
   const verified = `Update stopped before package replacement. ${recovery.message} ${recovery.action}. Once the stop is verified, run 'ocx update'.`;
   return down ? `${verified} ${down}` : verified;
 }
-
-/**
- * The job error when the dashboard worker had to end the update at its own limit (#9273). A killed
- * update runs none of its recovery. An update that stops the proxy first may already have done so
- * with Codex still routed to it; one that never stops it (a Bun or package-only update) has not, so
- * the restarts are named only for a proxy that is not answering, the same ones as a proven proxy-down.
- */
-export function dashboardTimeoutFailureMessage(timeoutMs) {
-  return `The update did not finish within the dashboard's ${Math.round(timeoutMs / 1000)} s limit and was stopped before it could finish or recover. `
-    + "If it had already stopped the proxy, it did not start it again, and Codex may still be routed to it. "
-    + "Run 'ocx status'; if the proxy is not answering, run 'ocx service restart' (or 'ocx start' without a background service) to serve again, "
-    + "or 'ocx stop' to return Codex to its native setup. Then run 'ocx update' in a terminal to see each step.";
-}
-
