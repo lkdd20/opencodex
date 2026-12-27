@@ -124,7 +124,31 @@ for `true`. Reading these fields does not grant paid-credit consent.
 
 Empty list results include onboarding commands in `notes`: OAuth/Codex login,
 API-key `account add-key` with human-controlled piped stdin, or global login help.
-Empty `account main list --json` adds `notes` pointing to `account main add <label>`.
+Empty `account main list --json` adds `notes` pointing to `account main register`.
+
+## `ocx account` usage errors
+
+With `--json`, every account subcommand prints a refused command as one object on stdout and exits 2:
+
+```json
+{"ok":false,"code":"invalid_arguments","error":"...","usage":"ocx account ..."}
+```
+
+When the CLI itself finds that a name matches no account, `code` is `"account_not_found"` and the exit code is 4.
+`usage` is optional. Transport and API failures, including a not-found answer from the proxy, keep their documented form, usually prose on stderr
+with exit 1, 4 or 5.
+
+## Stored Codex state and Antigravity CLI accounts
+
+- `account quota --json` returns `quotas` keyed by account ID, as last stored. Read `updatedAt` before trusting a number.
+- `account failover openai --json` returns `upstreamFailoverThreshold` and `enabled`, read back from the running proxy.
+- `account agy status --json` returns `strategy`, `selected`, `current` and `accounts[]` with `quota` and
+  `cooldownUntil`. `current` is absent when each turn chooses its account. `quota.accountLabel` is the login address, masked unless
+  `privacy.maskEmails` is `false`, and `quota.planLabel` the plan, when the CLI reports them. `account agy list --json` returns
+  `source: "local"` with `names`, `selected` and `signedOut` only when no local proxy can answer. `accounts[].relogin` is
+  `running` while someone signs in to that account again and `failed` after a dashboard sign-in that did not finish.
+- `account main list --json` adds `email` to a profile when it can be read. It is masked unless
+  `privacy.maskEmails` is `false`.
 
 ## Pool settings
 
@@ -183,6 +207,19 @@ stderr and returns 4/5/1. Do not parse stdout for an error envelope that is not 
 A local save or an accepted update is not proof that a client has reloaded its
 files. Do not automatically repeat a write whose apply or transport outcome is
 uncertain; read back first and preserve the reported limitations.
+
+## Provider key replacement
+
+`ocx provider edit <name> --api-key-stdin --json` returns key IDs and never a key:
+
+```json
+{"success":true,"name":"example","keyId":"1a2b3c4d","active":true,"previousKeyId":"5e6f7a8b","previousKeyRemoved":true}
+```
+
+`previousKeyId: null` on success means there was no other active key. `success: false` exits 1 and adds
+`problem`, one of `key_paused`, `not_active`, `active_unknown`, `previous_unknown` or
+`previous_not_removed`. `active` is `null` when the proxy did not confirm it. Read the stored keys with
+`ocx account list <name>` before you tell the user that an old key is gone.
 
 ## Provider write receipts
 
@@ -413,7 +450,9 @@ catalog:{state, pulledAt, homeChangedAt}, codex, activity:{idle, inFlight, lastD
 `unknown` (always `unknown` for an `ocx-child`). `catalog.state` is `current` when the Child's last pulled or
 synced catalog has the Home's current etag, `behind` when not and `unknown` without a pull; a pull proves a fetch,
 not that the Child applied it. `activity.idle` means no relayed model turn for 10 minutes; it is false when the
-Home cannot tell. `codex` is null for now. Times are epoch milliseconds except the ISO `observedAt`. The CLI
+Home cannot tell. `codex` is null for now. `acpQuota` is present once an `ocx-child` reported its own Antigravity quota:
+`{provider, status, source, detail, groups:[{family, name, informational?, buckets:[{id, window, remainingFraction, resetAtMs?}]}],
+receivedAt, ageMs, fresh}`, aged by the Home's clock (`fresh` for 5 minutes) and never used to choose an account or a route; `null` when this CLI cannot read it. Times are epoch milliseconds except the ISO `observedAt`. The CLI
 drops keys it does not know and reads an unknown enum value as `unknown`.
 
 `ocx link check|update|sync|restart-codex` print an `ocx.link.child-job/1` document:
@@ -603,3 +642,18 @@ session.updated; close is confirmed/unverified. Success requires actual readines
 and normal closure, with no earlier failure; always inspect the exit code too.
 No key, encoded credential carrier, session ID, raw frame, close reason or tools
 enter this report. It is not a full voice-roundtrip or server lease-release receipt.
+
+## Unified quota
+
+`ocx quota --json` prints `{schema:"ocx.unified-quotas/1",generatedAt,providers[],passiveKeyLimits[]}` unchanged.
+Each provider has `windows[]`, `accounts[]` and optional `creditsUsd` and `circuitState`. A window has `kind`,
+`label` and optional `usedPercent`, `remainingPercent` and `resetAt` (epoch milliseconds). A missing percentage is
+unknown, not zero, and a missing `resetAt` means no known reset time. Compare `updatedAt` before trusting a value: after `--refresh` a provider report can be newer than the
+reading of its active account. Ignore windows with `notInEffect` when judging whether an account can serve.
+`openai-apikey` can carry `extensions.openaiPrepaidBalance`. With `status: "unavailable"` it has a `reason` and no
+amount, so report the balance as unknown and give the user its `billingUrl`.
+
+## Workflow budget
+
+`ocx budget status --json` prints `{roots[],events[]}`, or `{root,events[]}` with `--root`, where `root` is null when
+it is not tracked. `ocx budget clear --root <id> --json` prints `{cleared,root,before}`. An untracked root exits 4.

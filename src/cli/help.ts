@@ -89,6 +89,8 @@ Usage:
   ocx message <sub>           Codex queued messages, explicit SSH peers and foreground ownership
   ocx effort [sub]            Inspect and configure reasoning effort caps and defaults
   ocx fallback <sub>          Turn model or provider fallback off per scope; per-device local fallback
+  ocx quota [--provider <id>] Quota left per provider and account, resets, and status
+  ocx budget <sub>            Workflow fan-out use: status, clear
   ocx observe <sub>           Logs, usage, storage, memory, and debug data
   ocx inspect <sub>           Effective config, catalog, analytics, pacing, client-config
   ocx route <sub>             Routing features (to, combo, policy)
@@ -102,6 +104,7 @@ Usage:
   ocx api <sub>               Protocol paths: vocabulary, request-path preview, and policy
   ocx export --client <id>    Print a client config wired to the running proxy (${EXPORT_CLIENT_IDS.length} clients)
   ocx integration client <sub> Enable, disable, inspect or roll back a client integration
+  ocx connections [--client <id>]  Where Codex, Claude Code and Claude Desktop go now, and why
   ocx grok <sub>              Grok Build model selection and apply
   ocx system <sub>            Runtime settings, startup, sync, OpenCodex updates, and Codex CLI inspection
   ocx config [sub]            Validated configuration show/get/set/import/export

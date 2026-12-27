@@ -26,11 +26,11 @@ These answer in the CLI head and never reach the proxy, so they work with nothin
 | Chapter | Declared capabilities |
 |---|---|
 | [lifecycle](01_surface_lifecycle.md) | 22 |
-| [providers-models](01_surface_providers-models.md) | 61 |
-| [accounts](01_surface_accounts.md) | 45 |
-| [agents-routing](01_surface_agents-routing.md) | 80 |
-| [integrations](01_surface_integrations.md) | 48 |
-| [observe-system](01_surface_observe-system.md) | 101 |
+| [providers-models](01_surface_providers-models.md) | 62 |
+| [accounts](01_surface_accounts.md) | 50 |
+| [agents-routing](01_surface_agents-routing.md) | 82 |
+| [integrations](01_surface_integrations.md) | 50 |
+| [observe-system](01_surface_observe-system.md) | 103 |
 | [access-remote](01_surface_access-remote.md) | 57 |
 | [lab](01_surface_lab.md) | 21 |
 
@@ -351,6 +351,22 @@ Original invocation order. These headings preserve links to the previous single-
 
 [State-changing task](01_surface_accounts.md#ocx-account-agy)
 
+### `ocx account agy status`
+
+[Read-oriented task](01_surface_accounts.md#ocx-account-agy-status)
+
+### `ocx account agy list`
+
+[Read-oriented task](01_surface_accounts.md#ocx-account-agy-list)
+
+### `ocx account quota`
+
+[Read-oriented task](01_surface_accounts.md#ocx-account-quota)
+
+### `ocx account failover`
+
+[State-changing task](01_surface_accounts.md#ocx-account-failover)
+
 ### `ocx account import-orca`
 
 [State-changing task](01_surface_accounts.md#ocx-account-import-orca)
@@ -394,6 +410,10 @@ Original invocation order. These headings preserve links to the previous single-
 ### `ocx claude config`
 
 [State-changing task](01_surface_integrations.md#ocx-claude-config)
+
+### `ocx claude config tier-defaults`
+
+[State-changing task](01_surface_integrations.md#ocx-claude-config-tier-defaults)
 
 ### `ocx agent subagents force`
 
@@ -542,6 +562,10 @@ Original invocation order. These headings preserve links to the previous single-
 ### `ocx models new-arrivals`
 
 [Read-oriented task](01_surface_providers-models.md#ocx-models-new-arrivals)
+
+### `ocx models acknowledge`
+
+[State-changing task](01_surface_providers-models.md#ocx-models-acknowledge)
 
 ### `ocx models discover`
 
@@ -1399,6 +1423,10 @@ Original invocation order. These headings preserve links to the previous single-
 
 [Read-oriented task](01_surface_observe-system.md#ocx-system-diagnostics)
 
+### `ocx system diagnostics windows-replace-retries`
+
+[Read-oriented task](01_surface_observe-system.md#ocx-system-diagnostics-windows-replace-retries)
+
 ### `ocx system sync`
 
 [State-changing task](01_surface_observe-system.md#ocx-system-sync)
@@ -1787,8 +1815,28 @@ Original invocation order. These headings preserve links to the previous single-
 
 [State-changing task](01_surface_agents-routing.md#ocx-route-to-sync)
 
+### `ocx quota`
+
+[Read-oriented task](01_surface_accounts.md#ocx-quota)
+
+### `ocx budget status`
+
+[Read-oriented task](01_surface_agents-routing.md#ocx-budget-status)
+
+### `ocx budget clear`
+
+[State-changing task](01_surface_agents-routing.md#ocx-budget-clear)
+
+### `ocx inspect accounts`
+
+[Read-oriented task](01_surface_observe-system.md#ocx-inspect-accounts)
+
+### `ocx integration connections`
+
+[Read-oriented task](01_surface_integrations.md#ocx-integration-connections)
+
 ## Counts
 
-- declared capabilities: 435
-- of those, state-changing: 272
+- declared capabilities: 447
+- of those, state-changing: 276
 - head-resolved invocations: 2

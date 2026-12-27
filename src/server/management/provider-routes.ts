@@ -89,6 +89,8 @@ import { isXaiGrokOAuth, readXaiLegacyPrivacyError, XAI_LEGACY_PRIVACY_MESSAGE }
 import { clearAccountQuotaCache, clearProviderQuotaCache, fetchProviderQuotaReports } from "../../providers/quota";
 import { clearPassiveKeyLimits, listPassiveKeyLimits, passiveProviderOwnership } from "../../providers/passive-key-observation";
 import { deriveServerMuseLimitObservation, MUSE_PROVIDER_ID } from "../../providers/quota-unified/muse-observation";
+import { isPassiveRead } from "../../lib/passive-read";
+import { projectOpenAiPrepaidBalance } from "../../providers/quota-unified/openai-prepaid-projection";
 import { providerRoutingQuota } from "./provider-routing-quota";
 import { probeJevDecisionProvider } from "../../combos/jev";
 import { comboDependsOnProviderRoute } from "./decision-model-validation";
@@ -377,9 +379,12 @@ export async function handleProviderRoutes(ctx: ManagementContext): Promise<Resp
           const muse = deriveServerMuseLimitObservation(config, getRequestLogEntries(), now);
           return muse ? [...snapshot.reports, muse.report] : snapshot.reports;
         })();
+    // Remote Link and Hub reads arrive passively, and another device never learns the organization.
+    const openaiPrepaidBalance = projectOpenAiPrepaidBalance(config, snapshot.reports, { withholdOrganization: isPassiveRead() });
     return jsonResponse({
       ...snapshot,
       passiveKeyLimits: listPassiveKeyLimits(config),
+      ...(openaiPrepaidBalance ? { openaiPrepaidBalance } : {}),
       reports: reports.map(report => ({
         ...report,
         routingQuota: providerRoutingQuota(config, report.provider, now),
@@ -395,7 +400,8 @@ export async function handleProviderRoutes(ctx: ManagementContext): Promise<Resp
     return jsonResponse(Object.entries(config.providers).map(([name, p]) => ({
       name, adapter: p.adapter, baseUrl: publicProviderBaseUrl(p.baseUrl), defaultModel: p.defaultModel,
       hasApiKey: providerHasStoredApiKey(p),
-      // Presence only (#959 review): header names and values never leave the process.
+      // Presence only (#959 review): header names and values never leave the process. The one exception is
+      // an `org-` identifier from OpenAI-Organization, shown on this device only (openai-prepaid-projection.ts).
       hasHeaders: !!p.headers && Object.keys(p.headers).length > 0,
       allowPrivateNetwork: p.allowPrivateNetwork === true,
       ...(p.videoApi ? { videoApi: p.videoApi } : {}),
@@ -1143,6 +1149,26 @@ export async function handleProviderRoutes(ctx: ManagementContext): Promise<Resp
         return jsonResponse({ applicable: false, reason: "retargeted_decision_service", latencyMs: 0 });
       }
       return jsonResponse(await probeJevDecisionProvider(config, name, { signal: req.signal }));
+    }
+    if (prov.adapter === "codex-app-server") {
+      const { resolveCodexAppServerBinary, readCodexAppServerExecutable, getSelectedCodexAppServerProfile, listCodexAppServerProfiles, CODEX_APP_SERVER_INSTALL_HINT } = await import("../../adapters/codex-app-server/index");
+      const binary = resolveCodexAppServerBinary();
+      const executable = binary ? readCodexAppServerExecutable(binary) : undefined;
+      if (!executable) return jsonResponse({ ok: false, latencyMs: 0, error: CODEX_APP_SERVER_INSTALL_HINT });
+      const selected = getSelectedCodexAppServerProfile();
+      const profiles = listCodexAppServerProfiles();
+      if (!selected) {
+        return jsonResponse({ ok: false, latencyMs: 0, error: "Select a named isolated Codex (App Server) profile before sending turns.", profiles: profiles.length });
+      }
+      return jsonResponse({ ok: true, latencyMs: 0, selectedProfile: selected, profiles: profiles.length });
+    }
+    if (prov.adapter === "grok-acp") {
+      const { resolveGrokBinary, readGrokExecutable, grokProfileStore, GROK_ACP_INSTALL_HINT } = await import("../../adapters/grok-acp/index");
+      const binary = resolveGrokBinary();
+      const executable = binary ? readGrokExecutable(binary) : undefined;
+      if (!executable) return jsonResponse({ ok: false, latencyMs: 0, error: GROK_ACP_INSTALL_HINT });
+      const selected = grokProfileStore.selectedName();
+      return jsonResponse({ ok: true, latencyMs: 0, selectedProfile: selected, profiles: grokProfileStore.listProfiles().length + 1 });
     }
     if (prov.liveModels === false || prov.adapter === "vibe-acp") {
       // No live discovery endpoint. Only Vertex ADC still has a credential to verify; every other

@@ -671,6 +671,10 @@ pub fn spawn_commit_watcher(generation: String) -> Arc<AtomicBool> {
             flag.store(true, Ordering::SeqCst);
             return;
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "Only the watcher can terminate an uncommitted generation on parent EOF"
+        )]
         std::process::exit(3);
     });
     committed
@@ -1048,7 +1052,9 @@ fn handle_client_connection(
                     let body = format!(r#"{{"error":"child_busy","relayInFlight":{in_flight}}}"#);
                     return write_json_response(&mut writer, 409, "Conflict", &[], body.as_bytes());
                 }
-                let _ = write_json_response(&mut writer, 200, "OK", &[], br#"{"ok":true}"#);
+                if !crate::test_hooks::lose_shutdown_reply() {
+                    let _ = write_json_response(&mut writer, 200, "OK", &[], br#"{"ok":true}"#);
+                }
                 shared.signal_shutdown();
                 return Ok(());
             }

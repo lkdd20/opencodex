@@ -102,7 +102,7 @@ export const CAPABILITIES: readonly Capability[] = [
     mutates: false,
     json: "payload",
     usage: "ocx link status [--json]",
-    details: ["Reads live listener/tunnel metadata; when no proxy is found, falls back to the local link store. Always emits JSON.","Home-initiated links report recent authenticated HTTP delivery in relayHealth, with inference readiness reported as unknown."],
+    details: ["Reads live listener/tunnel metadata; when no proxy is found, falls back to the local link store. Always emits JSON on stdout.","An ocx-child row carries child.acpQuota, the Antigravity quota that Child last advertised, with receivedAt, ageMs and fresh from this Home's clock. It is shown only and never used for account selection or routing. In a terminal without --json the same quota also prints as readable lines on stderr.","Home-initiated links report recent authenticated HTTP delivery in relayHealth, with inference readiness reported as unknown."],
   },
   {
     command: ["link","diagnostics"],
@@ -578,7 +578,7 @@ export const CAPABILITIES: readonly Capability[] = [
     routes: [],
     flags: [{ name: "--plan-id", value: "string", summary: "Required 32-hex id from the current plan." }, { name: "--yes", value: "boolean", summary: "Required confirmation." }, { name: "--request-id", value: "string", summary: "Optional stable retry key." }, { name: "--json", value: "boolean", summary: "Emit the public job status." }],
     mutates: true, json: "envelope",
-    details: ["Local counterpart of POST /api/codex/cli-update/apply: invokes the same durable job owner with --yes confirmation; HTTP admission separately requires a current paired dashboard session on trusted loopback ingress, matching origin, CSRF and confirmed: true.", "Standalone HTTP pairing requires the configured literal 127.0.0.1 or ::1 origin; localhost aliases, wildcard binds and connected-client roles use the local CLI --yes path instead.", "Admission is stored under the protected current-user config root before the installer can run.", "Exit 0 requires an applied job; refused, not_applied, ambiguous and pending duplicate jobs exit 1, including with --json.", "Only POSIX npm-global managed installs are currently supported; Windows, shims and other managers remain refused."],
+    details: ["Local counterpart of POST /api/codex/cli-update/apply: invokes the same durable job owner with --yes confirmation; HTTP admission separately requires a current paired dashboard session on trusted loopback ingress, matching origin, CSRF and confirmed: true.", "The HTTP route accepts a standalone pairing only on the configured literal 127.0.0.1 or ::1 origin; localhost aliases, wildcard binds and connected-client roles use the local CLI --yes path instead.", "Admission is stored under the protected current-user config root before the installer can run.", "Exit 0 requires an applied job; refused, not_applied, ambiguous and pending duplicate jobs exit 1, including with --json.", "Only POSIX npm-global managed installs are currently supported; Windows, shims and other managers remain refused."],
     usage: "ocx system codex-cli-update apply --plan-id <32-hex> --yes [--request-id <key>] [--json]",
   },
   {

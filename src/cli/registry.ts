@@ -403,10 +403,13 @@ export const CLI_COMMANDS: CliCommandEntry[] = [
   },
   {
     name: "account",
-    usage: "ocx account <list|history|current|use|clear|refresh|auto-switch|alias|preserve-signed-in|priority|pause|resume|pause-exhausted|reset-affinity|strategy|sticky|routes|pool|credits|use-remaining|quota-activation|login|reauth|code|cancel|remove|clear-cooldown|probe|add-key|import|import-orca|agy|reset-credits|grok-reset-coupons|anthropic-reset-grants|main> ...",
+    usage: "ocx account <list|history|quota|failover|current|use|clear|refresh|auto-switch|alias|preserve-signed-in|priority|pause|resume|pause-exhausted|reset-affinity|strategy|sticky|routes|pool|credits|use-remaining|quota-activation|login|reauth|code|cancel|remove|clear-cooldown|probe|add-key|import|import-orca|agy|reset-credits|grok-reset-coupons|anthropic-reset-grants|main> ...",
     summary: "List and switch provider accounts and API-key pools (GUI parity).",
     details: [
       "list [provider]     Codex account pool, OAuth accounts and API keys (identifiers shown masked as the API returns them).",
+      "quota [openai]      Print the stored Codex quota readings.",
+      "failover openai [0-20]  Read or set the transient-failure threshold of the running proxy.",
+      "agy [status|list]   Antigravity CLI accounts: quota, strategy, accounts in use and cooldowns.",
       "current <provider>  Show the active account or key.",
       "use <provider> <id> Switch the active credential; 'main' selects the Codex App login.",
       "refresh <provider>  Force-refresh Codex or provider quota reports.",
@@ -436,7 +439,7 @@ export const CLI_COMMANDS: CliCommandEntry[] = [
   {
     name: "models",
     aliases: ["model"],
-    usage: "ocx models <list|live|list-custom|add|edit|set|remove|enable|disable|provider|selected|preset|context|price|set-price|display-name|order|new-policy|new-arrivals|discover|auto-review|shadow> ...",
+    usage: "ocx models <list|live|list-custom|add|edit|set|remove|enable|disable|provider|selected|preset|context|price|set-price|display-name|order|new-policy|new-arrivals|acknowledge|discover|auto-review|shadow> ...",
     summary: "List models and manage custom (manually registered) models.",
     details: [
       "List available models: saved and router-known IDs include custom models and the process-local cache; models live reads the running proxy catalog.",
@@ -525,14 +528,32 @@ export const CLI_COMMANDS: CliCommandEntry[] = [
     summary: "Manage headless multi-agent, roster, effort, injection, and sidecar settings.",
   },
   {
+    name: "quota",
+    usage: "ocx quota [--provider <id>] [--refresh] [--json]",
+    summary: "Show remaining quota, reset times and status for each provider and account that reports quota.",
+    details: [
+      "Shows held readings and their age. --refresh asks the providers first.",
+      "On a Remote Link Child the Home answers and the MACHINE column names it. Run --refresh on the Home.",
+    ],
+  },
+  {
+    name: "budget",
+    usage: "ocx budget <status|clear> [--root <id>] [--limit <1-64>] [--json]",
+    summary: "Show or clear what a running workflow has used of its fan-out ceilings.",
+    details: [
+      "A bare ocx budget shows the status. clear needs --root and lets that one workflow continue.",
+      "The ceilings are the workflowBudget setting: ocx config get workflowBudget.",
+    ],
+  },
+  {
     name: "observe",
     usage: "ocx observe <logs|usage|storage|memory|debug|claude-inbound|injection> ...",
     summary: "Inspect proxy requests, usage, storage, memory, and debug data.",
   },
   {
     name: "inspect",
-    usage: "ocx inspect <config|catalog|routing-analytics|pacing|key-providers|codex-prompt|client-config|star|windows-tray> ...",
-    summary: "Read effective config, catalog, analytics, pacing, and the generated client-config snippet.",
+    usage: "ocx inspect <config|catalog|routing-analytics|pacing|accounts|key-providers|codex-prompt|client-config|star|windows-tray> ...",
+    summary: "Read effective config, catalog, analytics, pacing, account diagnostics, and the generated client-config snippet.",
     details: [
       "`inspect star` reads the repository star status only. Starring uses your GitHub identity and is available from the dashboard alone.",
     ],
@@ -612,14 +633,20 @@ export const CLI_COMMANDS: CliCommandEntry[] = [
   },
   {
     name: "integration",
-    usage: "ocx integration <claude|grok|client|native> ...",
+    usage: "ocx integration <claude|grok|client|native|connections> ...",
     summary: "Manage supported client integrations, and the native client toggles.",
     details: [
       "`native` shows or flips the native Claude/Claude Desktop/Codex/Grok toggles; the other subcommands manage the reversible file integrations.",
       "client preview shows a proposed change; enable/disable/restore accept an optional --plan-fingerprint.",
       "client history remove requires --yes; client sync --client aside refreshes managed Aside profiles.",
       "native cursor status/local-installer are reads; installer lookup does not install anything.",
+      "connections shows where Codex, Claude Code and Claude Desktop go now and why that differs from the switch. It writes nothing.",
     ],
+  },
+  {
+    name: "connections",
+    usage: "ocx connections [--client <codex|claude-code|claude-desktop>] [--json]",
+    summary: "Show where each client is wanted to go, where its files point now, who owns them, and why the two differ.",
   },
   {
     name: "system",

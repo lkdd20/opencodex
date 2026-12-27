@@ -16,6 +16,7 @@ import {
   listLiveCodexAccountIds,
 } from "../../codex/routing";
 import { runPassiveReadSync } from "../../lib/passive-read";
+import { deriveAccountCircuitStateWithBrain, isOcxWasmBrainEnabled } from "../../lib/ocx-core-brain";
 import { anthropicRoutingFor } from "../../oauth/anthropic-routing";
 import { isGenericFailoverProvider } from "../../oauth/generic-account-failover";
 import { genericAccountEffectiveCooldownSnapshot } from "../../oauth/generic-account-health-store";
@@ -25,6 +26,12 @@ import type { RouteHealthEvidence } from "../../routing/trace";
 import { configuredAnthropicInstance, isAnthropicOAuthInstance, type AnthropicInstanceId } from "../anthropic-instance";
 import { getKeyCooldownUntil } from "../api-key-cooldowns";
 import { apiKeyPoolEntryId, isKeyAuthProvider } from "../api-keys";
+import { getRequestLogEntries } from "../../server/request-log";
+import {
+  deriveServerMuseLimitObservationsByAccount,
+  MUSE_PROVIDER_ID,
+} from "../quota-unified/muse-observation";
+import { getVibeProfileCooldownUntil, listEligibleVibePoolProfiles } from "../../adapters/vibe-acp/pool";
 
 export { isPoolKernelActive };
 
@@ -36,7 +43,7 @@ export type ApiKeyPoolStrategy = typeof API_KEY_POOL_STRATEGIES[number];
 export const API_KEY_CACHE_AFFINITY_MODES = ["auto", "session", "turn", "off"] as const;
 export type ApiKeyCacheAffinityMode = CacheAffinityMode;
 
-export type UnifiedPoolKind = "codex" | "anthropic" | "generic" | "api-key";
+export type UnifiedPoolKind = "codex" | "anthropic" | "generic" | "api-key" | "vibe-acp";
 
 export function parseApiKeyPoolStrategy(value: unknown): ApiKeyPoolStrategy | null {
   return value === "round-robin" || value === "fill-first" || value === "quota" ? value : null;
@@ -54,7 +61,9 @@ export function parseApiKeyCacheAffinity(value: unknown): ApiKeyCacheAffinityMod
  */
 const NON_KEY_POOL_ADAPTERS = new Set([
   "agy-acp",
+  "codex-app-server",
   "cursor-acp",
+  "grok-acp",
   "vibe-acp",
   "claude-cli",
   "step-cli",
@@ -65,7 +74,9 @@ const NON_KEY_POOL_PROVIDER_IDS = new Set([
   "openai",
   "antigravity-acp",
   "agy-acp",
+  "codex-app-server",
   "cursor-acp",
+  "grok-acp",
   "mistral-vibe-acp",
   "vibe-acp",
   "claude-cli",
@@ -117,6 +128,9 @@ export function deriveAccountCircuitState(input: {
   softAvoidUntilMs?: number | null;
   now?: number;
 }): PoolCircuitState {
+  if (isOcxWasmBrainEnabled()) {
+    return deriveAccountCircuitStateWithBrain(input);
+  }
   const now = input.now ?? Date.now();
   if (typeof input.cooldownUntilMs === "number" && Number.isFinite(input.cooldownUntilMs) && input.cooldownUntilMs > now) {
     return "open";
@@ -164,6 +178,7 @@ export function collectProviderCircuitStates(
   provider: string,
   kind: UnifiedPoolKind,
   now = Date.now(),
+  vibe?: { profileRoot: string; configDir: string },
 ): { circuitState: PoolCircuitState; accountCircuitStates: Record<string, PoolCircuitState> } {
   const accountCircuitStates: Record<string, PoolCircuitState> = {};
 
@@ -203,14 +218,37 @@ export function collectProviderCircuitStates(
     };
   }
 
+  if (kind === "vibe-acp") {
+    const { usableProfiles } = listEligibleVibePoolProfiles({ ...vibe, now });
+    for (const profileName of usableProfiles) {
+      accountCircuitStates[profileName] = deriveAccountCircuitState({
+        cooldownUntilMs: getVibeProfileCooldownUntil(profileName, now, vibe?.configDir),
+        now,
+      });
+    }
+    return {
+      circuitState: aggregateProviderCircuitState(Object.values(accountCircuitStates)),
+      accountCircuitStates,
+    };
+  }
+
   if (kind === "generic") {
     runPassiveReadSync(() => {
       const set = getAccountSet(provider);
+      const logs = provider === MUSE_PROVIDER_ID ? getRequestLogEntries() : undefined;
+      const museObs = provider === MUSE_PROVIDER_ID
+        ? deriveServerMuseLimitObservationsByAccount(config, logs!, now, set)
+        : undefined;
       for (const account of set?.accounts ?? []) {
         if (account.paused === true || account.needsReauth === true) continue;
         const snap = genericAccountEffectiveCooldownSnapshot(provider, account.id, now);
+        const obs = museObs?.get(account.id);
+        const observedCooldown = obs && obs.resetAt > now ? obs.resetAt : null;
+        const accountCooldown = snap?.scope === "account"
+          ? Math.max(snap.cooldownUntil, observedCooldown ?? 0)
+          : observedCooldown;
         accountCircuitStates[account.id] = deriveAccountCircuitState({
-          cooldownUntilMs: snap?.scope === "account" ? snap.cooldownUntil : null,
+          cooldownUntilMs: accountCooldown,
           softAvoidUntilMs: snap?.scope === "family" ? snap.cooldownUntil : null,
           now,
         });
@@ -274,6 +312,19 @@ export function nonCodexLivePoolHealthEvidence(
     });
   }
 
+  // Mistral Vibe (ACP) multi-profile pool cooldowns
+  if (row.adapter === "vibe-acp") {
+    const { usableProfiles } = listEligibleVibePoolProfiles({ now });
+    if (usableProfiles.length === 0) return undefined;
+    const cooldowns: number[] = [];
+    for (const name of usableProfiles) {
+      const until = getVibeProfileCooldownUntil(name, now);
+      if (until !== null && until > now) cooldowns.push(until);
+    }
+    if (cooldowns.length === usableProfiles.length) return { cooldownUntilMs: Math.max(...cooldowns) };
+    return undefined;
+  }
+
   // Generic OAuth pools
   if (isGenericFailoverProvider(provider, row)) {
     return runPassiveReadSync(() => {
@@ -281,13 +332,24 @@ export function nonCodexLivePoolHealthEvidence(
       if (!set || set.accounts.length === 0) return undefined;
       const usable = set.accounts.filter(account => account.paused !== true && account.needsReauth !== true);
       if (usable.length === 0) return undefined;
+      const logs = provider === MUSE_PROVIDER_ID ? getRequestLogEntries() : undefined;
+      const museObs = provider === MUSE_PROVIDER_ID
+        ? deriveServerMuseLimitObservationsByAccount(config, logs!, now, set)
+        : undefined;
       const accountCooldowns: number[] = [];
       const familyCooldowns: number[] = [];
       for (const account of usable) {
         const snap = genericAccountEffectiveCooldownSnapshot(provider, account.id, now);
-        if (!snap || snap.cooldownUntil <= now) continue;
-        if (snap.scope === "account") accountCooldowns.push(snap.cooldownUntil);
-        else familyCooldowns.push(snap.cooldownUntil);
+        const obs = museObs?.get(account.id);
+        const observedReset = obs && obs.resetAt > now ? obs.resetAt : undefined;
+        const hasLiveSnap = Boolean(snap && snap.cooldownUntil > now);
+        if (hasLiveSnap && snap!.scope === "account") {
+          accountCooldowns.push(Math.max(snap!.cooldownUntil, observedReset ?? 0));
+        } else if (observedReset !== undefined && observedReset > now) {
+          accountCooldowns.push(observedReset);
+        } else if (hasLiveSnap && snap!.scope === "family") {
+          familyCooldowns.push(snap!.cooldownUntil);
+        }
       }
       if (accountCooldowns.length === usable.length) return { cooldownUntilMs: Math.max(...accountCooldowns) };
       if (accountCooldowns.length + familyCooldowns.length === usable.length && familyCooldowns.length > 0) {

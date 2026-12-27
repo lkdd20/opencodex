@@ -254,6 +254,25 @@ ocx provider edit <name> --upstream-http-version http1.1 --fast on --context-win
 
 `--upstream-http-version -` and `--context-window -` clear their overrides;
 `--fast off` disables Fast. Omitted fields stay unchanged; zero is not a clear.
+
+The same command sets the Google project and location, retry policy, per-model context windows,
+OpenRouter routing, reviewers and Antigravity CLI (ACP) options. Run `ocx help provider edit` for the list.
+Per-model flags repeat and merge. `model=-` removes one entry and a lone `-` clears the map.
+`--transient-retry` and `--openrouter-routing` replace the whole saved object:
+
+```bash
+ocx provider edit <name> --model-context-window model-a=200000 --model-context-window model-b=- --json
+ocx provider edit openrouter --openrouter-routing '{"order":["anthropic"]}' --json
+```
+
+To replace the active API key, have the user pipe it from a source they control. Never put a key in an
+argument. The old key is deleted once the new one is confirmed active, so use `ocx account add-key` when
+both should stay:
+
+```bash
+ocx provider edit <name> --api-key-stdin --json < <human-controlled-key-file>
+```
+
 Read configured pacing rules and separate runtime observations before editing:
 
 ```bash
@@ -854,6 +873,16 @@ Credit display does not authorize paid use, and system Ultra Fast is separate
 from provider Fast. New-option writes report only observed task fields;
 Ultra Fast requires the command's same-target GET read-back. Pending catalog,
 unverified read-back or deferred/refused native apply must be reported as such.
+
+For a compaction recovery change, read `compactionRecoveryRevision` first and pass it back:
+
+```bash
+ocx system settings --compaction-recovery off --expected-revision <revision> --json
+```
+
+Exit 5 means recovery changed since that read and nothing was written. Read again
+and check with the operator before retrying. Fallback, Auto speed and retention
+edits keep the parts that were not named, but have no revision check.
 
 For requested injection/sidecar edits, with read-back:
 

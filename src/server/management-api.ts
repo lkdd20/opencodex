@@ -244,6 +244,41 @@ async function handleAgyAccountRoutesOnDemand(ctx: ManagementContext): Promise<R
   return handleAgyAccountRoutes(ctx);
 }
 
+/** Lazy: standalone Codex (App Server) isolated profiles, D8 SIWC guard, and 0-turn quota routes. */
+async function handleCodexAppServerRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
+  if (!pathInManagementNamespace(ctx.url.pathname, "/api/codex-app-server")) return null;
+  const { handleCodexAppServerRoutes } = await import("./management/codex-app-server-routes");
+  return handleCodexAppServerRoutes(ctx);
+}
+
+/** Lazy: Grok Build (ACP) multi-profile management and 0-turn quota routes. */
+async function handleGrokAcpRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
+  if (!pathInManagementNamespace(ctx.url.pathname, "/api/grok-acp")) return null;
+  const { handleGrokAcpRoutes } = await import("./management/grok-acp-routes");
+  return handleGrokAcpRoutes(ctx);
+}
+
+/** Lazy: xAI Grok (Legacy OAuth) RFC 8628 device login and billing-credits quota routes. */
+async function handleGrokLegacyOAuthRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
+  if (!pathInManagementNamespace(ctx.url.pathname, "/api/grok-legacy-oauth")) return null;
+  const { handleGrokLegacyOAuthRoutes } = await import("./management/grok-legacy-oauth-routes");
+  return handleGrokLegacyOAuthRoutes(ctx);
+}
+
+/** Lazy: Claude Code (SDK) multi-account profiles, quota refresh and delegation settings. */
+async function handleClaudeCliAccountRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
+  if (!pathInManagementNamespace(ctx.url.pathname, "/api/claude-cli/accounts")) return null;
+  const { handleClaudeCliAccountRoutes } = await import("./management/claude-cli-account-routes");
+  return handleClaudeCliAccountRoutes(ctx);
+}
+
+/** Lazy: Mistral Vibe (ACP) multi-profile store, D7 delegation toggle, and pool settings. */
+async function handleVibeAcpRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
+  if (!pathInManagementNamespace(ctx.url.pathname, "/api/vibe-acp")) return null;
+  const { handleVibeAcpRoutes } = await import("./management/vibe-acp-routes");
+  return handleVibeAcpRoutes(ctx);
+}
+
 /** Lazy: the Connections projections read Codex and Claude state no other request needs. */
 async function handleConnectionStatusRoutesOnDemand(ctx: ManagementContext): Promise<Response | null> {
   if (!pathInManagementNamespace(ctx.url.pathname, "/api/connections", false)) return null;
@@ -412,6 +447,11 @@ export async function handleManagementAPI(
     ??     (await routes.handleRoutingAnalyticsRoutes(ctx))
     ??     (await handleRoutingProfileRoutesOnDemand(ctx))
     ??     (await handleAgyAccountRoutesOnDemand(ctx))
+    ??     (await handleCodexAppServerRoutesOnDemand(ctx))
+    ??     (await handleGrokAcpRoutesOnDemand(ctx))
+    ??     (await handleGrokLegacyOAuthRoutesOnDemand(ctx))
+    ??     (await handleClaudeCliAccountRoutesOnDemand(ctx))
+    ??     (await handleVibeAcpRoutesOnDemand(ctx))
     ??     (await routes.handleProviderRoutes(ctx))
     ??     (await routes.handleModelRoutes(ctx))
     ??     (await routes.handleIntegrationRoutes(ctx))
@@ -599,7 +639,7 @@ export async function handleManagementAPI(
     const { ConfigMutationLockError } = await import("../config");
     const { CodexCredentialRefreshLockTimeoutError } = await import("../codex/account-store");
     try {
-      return await handleCodexAuthAPI(req, url, config, convergeCodexCatalog, principal, ctx.guiSessionIssuance);
+      return await handleCodexAuthAPI(req, url, config, convergeCodexCatalog, principal, ctx.guiSessionIssuance, deps);
     } catch (error) {
       const tooLarge = managementBodyTooLargeResponse(error, req, config);
       if (tooLarge) return tooLarge;

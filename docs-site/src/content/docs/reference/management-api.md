@@ -115,6 +115,16 @@ without moving the weekly reset day. When a claim does not answer, the dialog ke
 Claude Code client itself recovers; a new operation on that account, for any grant, is refused
 until then. Spending is dashboard-only: the admin token alone gets `403 session_required`.
 The three reset dialogs read `sessionCanSpend` first, so a sign-in that cannot spend sees a disabled button and the reason.
+When `sessionCanSpend` is false, each of the three reads also returns `sessionPairing: { state, origin }`, which says how this browser can get a session that may spend:
+
+| `state` | Meaning |
+|---|---|
+| `here` | Run `ocx gui pair --origin <origin>` and enter the code on the page already open |
+| `open` | Open the dashboard at `origin` first, then pair there |
+| `not-local` | The page is on a pairable loopback origin, but the connection is not from loopback, carries reverse-proxy headers or comes from an address in `dashboardTrustedProxy`, so pairing is refused |
+| `unavailable` | No address of this proxy can be paired. `origin` is null |
+
+These fields are advice. The consume routes and the pairing exchange make their own checks. See [Use resets when the proxy listens on every interface](/guides/web-dashboard/#use-resets-when-the-proxy-listens-on-every-interface).
 
 For the concepts behind the model roster and encrypted worker-task behavior, see
 [Sub-agent Surface](/guides/sub-agent-surface/).
@@ -281,6 +291,8 @@ See [Codex prompt layers](/guides/codex-prompt/) for the layer model and the key
 | `GET, PUT /api/settings` | Read runtime/startup settings or update auto-start, stream mode, app-owned memory budget, and `codexAccountPickerEnabled`. See [CLI version freshness](#cli-version-freshness). | 400 invalid, non-object, or empty update |
 | `GET, PUT /api/native-reasoning-retention` | Read resolved model/account reasoning-retention booleans; partial PUT preserves omitted fields, JSON `null` restores defaults. See [native reasoning retention](/reference/configuration/server/#native-reasoning-retention). | 400 unknown field, invalid type or non-object/non-null body |
 | `GET, PUT /api/workflow-budget/settings` | Read the effective per-task workflow ceilings with defaults and allowed ranges; partial PUT preserves omitted fields, JSON `null` restores defaults. See [workflow limits](/reference/configuration/server/#workflow-limits). | 400 unknown field, non-integer or out-of-range value, or non-object/non-null body |
+| `GET /api/workflow-budget` | Read tracked workflows and recent refusals, newest first; `limit=<n>` caps both (default 20, at most 64) and `root=<id>` selects one workflow, answering `root: null` when it is not tracked. CLI: `ocx budget status` | 400 `invalid_limit`, `invalid_root` |
+| `POST /api/workflow-budget/clear` | Clear the windowed send and subagent counts of one workflow, `{ root }`; returns the counts from before. CLI: `ocx budget clear` | 400 `invalid_root`; 404 `unknown_root` |
 | `GET /api/startup-health` | Read cached service/shim startup health | — |
 | `POST /api/startup-action` | Install or repair the service or Codex shim | 400 invalid action; 500 action failure |
 | `GET, POST /api/windows-tray` | Read Windows tray state or install/start/stop/uninstall it | 400 unsupported platform/action; 500 operation failure |
@@ -870,7 +882,7 @@ Labels are read on login/import or refresh, never inferred from quota percentage
 | `GET /api/oauth/status` | Poll one provider's OAuth flow; for xAI, `flowId` selects the device attempt, while omitting it retains provider-wide polling. A failed flow reports a fixed public `error` and a machine-readable `errorCode` from the same vocabulary as the paste response, including `oauth_authentication_failed` for xAI denial or a refused redirect and `provider_unreachable` for an xAI server failure | 400 unknown provider |
 | `POST /api/oauth/logout` | Remove the selected provider credential | 400 unknown provider; `oauth_mutation_busy` |
 | `GET /api/oauth/accounts` | List masked accounts. Anthropic and generic OAuth rows include `paused`. Automatically paused rows can include `pauseDetails` (reason and timestamp) and a sibling `pauseEvidence` with `statusCode` and an optional redacted `message` of up to 300 characters. A conclusive first-party Cloud Code Assist ban can also include a validated Google `appealUrl` and optional plain `appealText` inside `pauseEvidence`. Resuming clears both fields. Kiro rows include `autoSelectable` and a closed `skipReason` when excluded from automatic selection; an active singleton may still send. Quota remains opt-in. | 400 invalid provider |
-| `GET /api/oauth/accounts/diagnostics?provider=<id>` | Per-account diagnostics for one OAuth login: `active`, `paused`, `needsReauth`, `eligible`, `eligibleModels` (known models the account may serve now; `null` when no model list is known), `lastRefresh` (`{ at, ok, reason?, status? }` from the last upstream token refresh in this process, or `null`), `cooldownUntil`, `inFlight` and, for Kiro with `maxConcurrentPerAccount`, `atCapacity`. With a known model list, `eligible` means at least one model is eligible. Rows carry the account id only, never an email, label or credential. Read-only. | 400 invalid provider |
+| `GET /api/oauth/accounts/diagnostics?provider=<id>` | Per-account diagnostics for one OAuth login (CLI: `ocx inspect accounts`): `active`, `paused`, `needsReauth`, `eligible`, `eligibleModels` (known models the account may serve now; `null` when no model list is known), `lastRefresh` (`{ at, ok, reason?, status? }` from the last upstream token refresh in this process, or `null`), `cooldownUntil`, `inFlight` and, for Kiro with `maxConcurrentPerAccount`, `atCapacity`. With a known model list, `eligible` means at least one model is eligible. Rows carry the account id only, never an email, label or credential. Read-only. | 400 invalid provider |
 | `DELETE /api/oauth/accounts` | Remove one account | 400 invalid provider/id; 404 account missing; `oauth_mutation_busy` |
 | `PUT /api/oauth/accounts/active` | Select the active OAuth account | 400 invalid provider/account; 404 account missing; 409 account paused; `oauth_mutation_busy`; 503 `affinity_reset_not_persisted` (Anthropic: `selectionCommitted: true`, `retryable: true`; account change saved; resend the same request even if already active) |
 | `PUT /api/oauth/accounts/pause` | Pause or resume one Anthropic or generic OAuth account. Body `{ provider, accountId, paused }`; pausing the active account selects the next usable account when available. Pause is durable and independent of pool enablement; resume preserves health and credentials. | 400 unsupported provider or invalid body; 404 account missing; `oauth_mutation_busy`; 503 `affinity_reset_not_persisted` (Anthropic: `pauseCommitted: true`, `retryable: true`; pause state saved; preserve the account and pause state, add `retryAffinityReset: true`, and retry to confirm the reset even after a server restart) |
@@ -935,6 +947,20 @@ during the import, a row in it could not be read, or the import failed. It also 
 whose budget write failed before a restart was missing from `usage.jsonl` when it was read back.
 Earlier consumption may be missing from `used`.
 
+#### Claude Code accounts
+
+These routes manage the account pool of the `claude-cli` provider. See
+[Several Claude accounts](/guides/api-key-catalog/#several-claude-accounts) for how the pool behaves.
+They answer only requests made on the machine that runs OpenCodex. Others get 403 `local_only`.
+
+| Method and path | Purpose | Notable errors |
+| --- | --- | --- |
+| `GET /api/claude-cli/accounts` | List profiles with identity, last recorded quota and cooldowns, plus the selected account and pool settings | — |
+| `POST /api/claude-cli/accounts` | Run one `action`: `add` (optional `name`, `label`; answers 201 with `created` and `loginCommand`), `select`, `delete`, `refresh-quota` or `settings` | 400 `invalid_request`; 404 `unknown_profile`; 409 `profile_exists`, `profile_in_use`, `profile_pinned`, `keychain_cleanup_failed` |
+| `DELETE /api/claude-cli/accounts?name=...` | Remove a named profile with its sign-in. The `default` profile cannot be removed | 400 `invalid_request`; 409 `profile_in_use`, `profile_pinned`, `keychain_cleanup_failed` |
+| `PUT /api/claude-cli/accounts/settings` | Update `strategy`, `delegationMode`, `autoQuotaProbe` or `profileLabels` (a map of profile name to label, or `null` to clear one) | 400 `invalid_strategy`, `invalid_delegation_mode`, `invalid_auto_quota_probe`, `invalid_profile_labels`, `invalid_profile_name`; 409 `profile_in_use` |
+| `POST /api/claude-cli/accounts/refresh-quota` | Read identity and quota for one `name`, or for every profile without one. Sends no model request | 404 `unknown_profile` |
+
 ### Protocol paths
 
 | Method and path | Purpose | Notable errors |
@@ -953,8 +979,8 @@ The `?provider=` form backs the **Upstream wire** section of a provider's settin
 the format opencodex sends to that provider; it does not open or close any client API. To change
 the provider-wide adapter, save the provider's settings as usual (`PATCH /api/providers`).
 
-`PATCH /api/protocols/settings` is the only writer here and backs the Messages toggle on the
-API page. The CLI drives these routes with `ocx api protocols`, `ocx api explain` and
+`PATCH /api/protocols/settings` is the only writer here and backs the Messages and Gemini
+toggles on the API page. The CLI drives these routes with `ocx api protocols`, `ocx api explain` and
 `ocx api policy`. The rollout switches are staged and default off
 ([Protocol paths](/guides/protocol-paths/#rollout-switches)); see
 [API surfaces](/reference/configuration/server/#api-surfaces-apisurfaces) for how the Messages
@@ -994,7 +1020,8 @@ already read.
 | `DELETE /api/providers?name=...` | Delete a provider, reassigning the default when possible | 404 unknown provider; 409 `last_provider`; 409 `provider_has_dependent_combos` |
 | `POST /api/providers/test?name=...` | Perform a bounded live provider connectivity/model-discovery probe | 404 unknown provider; failures are normally returned as `ok: false` evidence |
 | `POST /api/providers/probe-capabilities` | Probe whether one model accepts an image input and which reasoning efforts it accepts, optionally writing the conclusive results back as labeled declarations (see [Capability probe](#capability-probe)) | 400 invalid request; 404 unknown provider; 409 probe already running for that provider |
-| `GET /api/provider-quotas` | Read provider quota reports; `refresh=1` forces refresh | — |
+| `GET /api/provider-quotas` | Read provider quota reports; `refresh=1` forces refresh. With an `openai-apikey` key, `openaiPrepaidBalance` carries the [OpenAI API prepaid balance state](/guides/providers/#rate-limits-in-the-providers-overview) | — |
+| `GET /api/unified-quotas` | Read the `ocx.unified-quotas/1` projection: windows, credits, response-header limits and `circuitState` (`closed`, `open` or `half-open`, absent without a pool) per provider and account. `provider=<id>` selects one provider. `openai-apikey` also carries `extensions.openaiPrepaidBalance`, whose organization fields are omitted over Remote Link. Shows held readings unless `refresh=1` asks the providers. Also readable over Remote Link, without `refresh`. CLI: `ocx quota` | — |
 | `GET /api/quota-pool` | Read the passive `ocx.quota-pool/1` account quota pool (per-account and pooled windows, opaque account references) from cached evidence only; never probes or refreshes, and ignores `refresh`. Pooled windows are a plan-weighted estimate over the routable accounts' readings from the last 30 minutes, plus an `availability` window while no account can run. Also readable from a Remote Link Child or Hub client at `/api/machine/hub-relay/api/quota-pool` | — |
 | `GET /api/quota-resets` | List recently detected quota-window resets and whether detection is enabled; `limit=<n>` caps the count | 400 invalid `limit` |
 | `GET /api/fallback` | Read the `ocx.fallback/1` fallback state: effective global switches, provider and route overrides, devices with local fallback permission, and the last 20 fallbacks taken or refused. Also readable from a Remote Link Child at `/api/machine/hub-relay/api/fallback` (link aliases omitted) | — |

@@ -664,8 +664,7 @@ describe("headless GUI parity CLI", () => {
       ["/api/routing-profiles", "ocx route policy"],
       ["/api/fallback", "ocx fallback"],
       ["/api/routing-analytics", "ocx inspect routing-analytics"],
-      // Catch-up 010: the read-only Connections view; its CLI verb is a deferred-verb owned by 020.
-      ["/api/connections", "(none — read-only Connections view; CLI verb deferred in clients/connections.md)"],
+      ["/api/connections", "ocx integration connections"],
       // Remote Workspace is one product family in both surfaces. The current CLI owns
       // executor pairing, presence, and local status; Hub/device/session inspection is
       // intentionally dashboard-only until the deferred Hub-status verbs documented in
@@ -688,7 +687,7 @@ describe("headless GUI parity CLI", () => {
       // Telemetry: status, enable and disable are `ocx telemetry`. The GUI's consent
       // write (`PUT /api/telemetry`) is dashboard-session-only by design (an agent must not answer).
       ["/api/telemetry", "ocx telemetry"],
-      ["/api/unified-quotas", "ocx provider quota / ocx account"],
+      ["/api/unified-quotas", "ocx quota"],
       ["/api/update", "ocx system update"],
       ["/api/usage", "ocx observe usage"],
       ["/api/v2", "ocx v2/agent"],
@@ -757,9 +756,9 @@ describe("headless GUI parity CLI", () => {
     const runtime = fakeRuntime(() => ({ accounts: [{ id: "acct1", alias: "work" }, { id: "acct2", alias: "Work" }] }));
     const errors = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(await cmdAccount(["probe", "anthropic"], runtime.deps)).toBe(1);
+      expect(await cmdAccount(["probe", "anthropic"], runtime.deps)).toBe(2);
       expect(runtime.requests).toEqual([]);
-      expect(await cmdAccount(["probe", "google-antigravity", "work"], runtime.deps)).toBe(1);
+      expect(await cmdAccount(["probe", "google-antigravity", "work"], runtime.deps)).toBe(2);
       expect(runtime.requests.map(request => request.method)).toEqual(["GET"]);
     } finally { errors.mockRestore(); }
   });

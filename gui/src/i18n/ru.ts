@@ -5,6 +5,7 @@ import { codexCliUpdateCopy } from "./codex-cli-update-copy";
 import { remoteLinkDiagnosticsCopy } from "./remote-link-diagnostics-copy";
 import { clientDeliveryCopy } from "./client-delivery-copy";
 import { remoteLinkChildCopy } from "./remote-link-child-copy";
+import { remoteLinkChildQuotaCopy } from "./remote-link-child-quota-copy";
 import { gatewayClientsCopy } from "./gateway-clients-copy";
 import { apiKeyPoliciesCopy } from "./api-key-policies-copy";
 import { connectionsCopy } from "./connections-copy";
@@ -170,6 +171,7 @@ export const ru: Record<TKey, string> = {
   ...remoteLinkDiagnosticsCopy("ru"),
   ...clientDeliveryCopy("ru"),
   ...remoteLinkChildCopy("ru"),
+  ...remoteLinkChildQuotaCopy("ru"),
   ...gatewayClientsCopy("ru"),
   ...apiKeyPoliciesCopy("ru"),
   ...connectionsCopy("ru"),
@@ -3474,7 +3476,7 @@ export const ru: Record<TKey, string> = {
   "anthropicGrant.unresolvedPrior": "Результат предыдущей попытки сброса для этого аккаунта ещё не подтверждён. Повторите ту же попытку вместо новой.",
   "anthropicGrant.expired": "Не удалось вовремя подтвердить результат предыдущей попытки. Перечитайте данные аккаунта перед использованием сброса.",
   "anthropicGrant.identityMismatch": "Этот сброс относится к другому аккаунту. Закройте это окно и начните заново.",
-  "resetSession.required": "С этим входом в дашборд нельзя использовать сбросы. Нужен локальный сеанс дашборда или браузер, связанный командой ocx gui pair --origin <адрес дашборда>; токена администратора недостаточно, даже на запомненном устройстве. Автономный прокси, привязанный не к loopback-адресу, например к 0.0.0.0, не поддерживает ни один из этих способов.",
+  "resetSession.required": "С этим входом в дашборд нельзя использовать сбросы. Нужен локальный сеанс дашборда или браузер, связанный командой ocx gui pair --origin <адрес дашборда>; токена администратора недостаточно, даже на запомненном устройстве.",
   "anthropicGrant.journalBusy": "Журнал сбросов занят или недоступен. Ничего не использовано; повторите попытку чуть позже.",
   "anthropicGrant.failed": "Запрос на сброс завершился ошибкой. Проверьте аккаунт перед повторной попыткой.",
   "anthropicGrant.noOperationId": "Этот браузер не может создать идентификатор запроса, поэтому здесь сбросы отключены.",
