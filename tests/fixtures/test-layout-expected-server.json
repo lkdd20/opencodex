@@ -1,4 +1,5 @@
 {
+  "agy-account-quota-route.test.ts": "server",
   "account-diagnostics-routes.test.ts": "server",
   "account-import-project-fallback.test.ts": "server",
   "account-import.test.ts": "server",
@@ -87,6 +88,7 @@
   "inbound-json-container-limit.test.ts": "server",
   "management-body-limit.test.ts": "server",
   "inbound-container-budget.test.ts": "server",
+  "image-turn-memory-reclaim.test.ts": "server",
   "inbound-body-admission.test.ts": "server",
   "inbound-body-budget.test.ts": "server",
   "inbound-encoded-body-budget.test.ts": "server",
@@ -269,6 +271,7 @@
   "served-by-header.test.ts": "server",
   "server-403-permission-e2e.test.ts": "server",
   "server-agent-task-recovery-replay.test.ts": "server",
+  "server-agy-acp-delegation.test.ts": "server",
   "server-agy-acp.test.ts": "server",
   "server-anthropic-billing-boundaries.test.ts": "server",
   "server-anthropic-billing.test.ts": "server",
@@ -403,5 +406,6 @@
   "v1-hub-state.test.ts": "server",
   "v2-agent-message-failfast.test.ts": "server",
   "video-handle.test.ts": "server",
-  "api-key-usage-projection.test.ts": "server"
+  "api-key-usage-projection.test.ts": "server",
+  "unified-quota-routes.test.ts": "server"
 }

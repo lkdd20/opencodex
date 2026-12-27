@@ -13,11 +13,14 @@
     "path": "providers/generic-account-pool.md",
     "tier": 4,
     "title": "Generic OAuth Account Pool",
-    "scope": "Opt-in conversation ownership, request-local selection receipts and bounded release for generic OAuth pools.",
+    "scope": "Unified multi-account pool contract, active-by-default pool.kernel strategies, circuit-breaker states, cross-provider routing health, and opt-in conversation ownership for generic OAuth and API-key pools.",
     "documents": [
       "src/oauth/",
+      "src/providers/account-pool/",
+      "src/routing/health.ts",
       "src/server/",
-      "src/types/"
+      "src/types/",
+      "gui/src/components/pool/"
     ]
   },
   {
@@ -48,6 +51,43 @@
     ]
   },
   {
+    "path": "providers/grok-acp.md",
+    "tier": 4,
+    "title": "Grok Build (ACP), ACP Core, and Legacy xAI Grok OAuth",
+    "scope": "Shared ACP v1 framing/process/profile/session primitives, multi-profile Grok Build (ACP) adapter and quota probe, cursor-acp migration metadata, and standalone Legacy xAI Grok OAuth RFC 8628 device flow and billing credits probe.",
+    "documents": [
+      "src/adapters/acp-core/",
+      "src/adapters/grok-acp/",
+      "src/providers/grok-legacy-oauth.ts"
+    ]
+  },
+  {
+    "path": "providers/antigravity-acp.md",
+    "tier": 4,
+    "title": "Antigravity CLI (ACP)",
+    "scope": "Default-open use policy with the operator opt-out, permanently disabled CLI built-in tools, account quota from the CLI, account pool and same-turn failover.",
+    "documents": [
+      "src/adapters/agy-acp/",
+      "src/config/schema/agy-acp-references.ts",
+      "src/server/management/provider-agy-acp-fields.ts",
+      "src/server/management/agy-account-routes.ts",
+      "src/providers/account-pool/selector.ts",
+      "src/providers/quota-unified/types.ts",
+      "src/providers/quota/agy-acp.ts",
+      "src/server/responses/agy-acp-preflight.ts",
+      "src/cli/agy-delegation-env.ts"
+    ]
+  },
+  {
+    "path": "providers/acp-parked-tools.md",
+    "tier": 4,
+    "title": "Parked client tool calls for ACP adapters",
+    "scope": "Loopback HTTP MCP endpoint of the ACP core, waiting turns and their time limit, the parked turn pool, and the account switch rules.",
+    "documents": [
+      "src/adapters/acp-core/"
+    ]
+  },
+  {
     "path": "providers/mistral-vibe-acp.md",
     "tier": 4,
     "title": "Mistral Vibe (ACP, local)",
@@ -56,6 +96,15 @@
       "src/adapters/vibe-acp/",
       "src/config/schema/vibe-acp-references.ts",
       "src/server/responses/vibe-acp-preflight.ts"
+    ]
+  },
+  {
+    "path": "providers/codex-app-server.md",
+    "tier": 4,
+    "title": "Codex (App Server)",
+    "scope": "Separate codex app-server stdio adapter, multi-CODEX_HOME profile isolation, D8 SIWC no-rotation guard, and 0-turn account/rateLimits quota probe.",
+    "documents": [
+      "src/adapters/codex-app-server/"
     ]
   },
   {

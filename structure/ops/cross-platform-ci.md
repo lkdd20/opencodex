@@ -34,7 +34,9 @@ full dispatch on `dev` rather than one per PR.
 The Windows shards of `lane=all` and `ci:windows` run the set in `scripts/ci/windows-test-set.ts`: tests that
 name a Windows tool, permission helper or real path, the directories with Windows code, and core paths. The
 release evidence policy pins that script and the count of eight shards. `gates` warns about each test that
-leaves the set, and `tests/ci-workflows/ci-windows-test-set.test.ts` holds a floor for its size.
+leaves the set. `tests/ci-workflows/ci-windows-test-set.test.ts` requires the listed folders, the tests that
+found real Windows failures and every test that selects Windows. It sets no minimum number of files, so
+merging test files does not fail it, but a merged file that no rule matches leaves the set with a warning only.
 `.github/workflows/windows-full.yml` runs the complete suite on Windows by hand. It is not release evidence
 and blocks nothing. `.github/workflows/windows-files.yml` runs up to 20 named test files on one hosted
 Windows runner, for any branch of this repository. It answers a narrow question before `ci:windows` and
@@ -44,7 +46,7 @@ The manual `windows-native-claim` lane runs the instrumented native-main quota
 provenance test on one hosted Windows runner, without starting the full matrix.
 It is diagnostic evidence only: it cannot mark a commit green for release.
 
-Two paths sit outside the `ci` filter on purpose and get narrow jobs instead of the full matrix.
+Two path groups sit outside the `ci` filter on purpose and get narrow jobs instead of the full matrix.
 A change under `.github/actions/` runs `setup-action` on Linux for PRs and on Linux, Windows and macOS for full dispatch: it runs the
 composite Bun setup and requires the installed runtime to equal the version `package.json`
 declares. A change under `native/remote-workspace-helper/` runs `remote-helper` on the same three
@@ -52,6 +54,23 @@ runners on full dispatch and Linux for PRs: `cargo fmt` on Linux, then `cargo cl
 the live confinement tests compile only on macOS and Windows. Both filters also list `ci.yml`,
 both stay pull-request scope like `docs` and `structure`, their outputs are validated before any
 job reads them, and the aggregate gate expects each job exactly when its filter output is `true`.
+The job's Linux leg also checks `native/ocx-child/`, so its filter names that crate, the crates it
+links (`native/ocx-acp/`) and `native/ocx-protocol/`.
+
+`.github/workflows/rust-crates.yml` checks every other crate under `native/` with Rust 1.95: formatting,
+`cargo clippy -D warnings` and `cargo test`, and the two WebAssembly builds of `ocx-core-wasm`. It starts on
+every pull request, and `scripts/ci/rust-crates.ts` selects the crates inside the run, so the `rust crates`
+check always reports a result. A crate is selected by its own files, by a crate it depends on by path and by
+the test inputs listed in that script. New crates are found from the tracked manifests. The `goat2` crates,
+a folder under `native/` that may be absent, count as one family. Pull requests run Linux. A manual run from `dev`
+(`gh workflow run rust-crates.yml --ref dev`) checks every crate on Linux, macOS and Windows. Run it after a
+batch that changed `native/`, because `lane=all` does not include it. It is not release evidence.
+
+The npm package contains the source of `ocx-child` and the remote-workspace helper. The `packaged rust
+sources` job of the same workflow runs `tests/ci-workflows/package-native-sources.test.ts` for any change under
+`native/`: Cargo has to resolve and compile both crates offline from the packed files alone. A new path
+dependency, declared target or included file of a packaged crate therefore needs an entry in the `files` list
+of `package.json`. Outside that job the test does not compile.
 
 `privacy:scan` runs inside `gates`, and `gates` is scoped to the `ci` filter. The `privacy
 gate` job is its exact complement on pull requests — it runs wherever the `ci` filter declines —
@@ -65,6 +84,20 @@ control` runs only on a `lane=macos-control` dispatch: on `lane=all` it repeated
 four shards had already passed on the same commit, on one worker, for 50 to 60 minutes, and
 every release waited for it. Release evidence (`.github/scripts/release-evidence.cjs`) therefore
 does not require it.
+
+`.github/scripts/release-evidence-policy.json` has one approved entry per line. A `ci` entry pins the blob
+IDs of the workflow and its helpers and states the job shape they produce with `linuxShards`,
+`macosShards`, `windowsShards` and `jobSet`, the number of a job list in `release-evidence.cjs`. A run
+qualifies only with exactly the shards and at least the jobs of the first entry its commit matches. An
+older entry without a field means 5 Linux, 4 macOS and 11 Windows shards and job set 1. An invalid value
+stops the lookup. After a reviewed change to a pinned file,
+`node .github/scripts/append-release-evidence-policy.cjs ci` appends an entry. Arguments such as
+`linuxShards=4`, `jobSet=2` or `+scripts/ci/new-helper.sh` change its shape or pins. Existing entries
+stay, because published commits are verified against them. `policy-check` and the evidence tests reject
+another format, a partly stated shape, an entry that an earlier one hides and a pin dropped while its file
+exists. `tests/ci-workflows/ci-scope-reduction.test.ts` requires every job in `ci.yml` to be evidence or a
+named exception.
+
 Widget/bundle waits for `gates`, so the requests need not overlap and a queue is possible rather
 than guaranteed. The fourth shard adds setup overhead while dividing the same suite.
 

@@ -26,6 +26,7 @@
   "inbound-json-container-limit.test.ts": "server",
   "management-body-limit.test.ts": "server",
   "inbound-container-budget.test.ts": "server",
+  "image-turn-memory-reclaim.test.ts": "server",
   "inbound-body-admission.test.ts": "server",
   "inbound-body-budget.test.ts": "server",
   "claude-bridge-pool-session.test.ts": "claude-integration",
@@ -72,5 +73,6 @@
   "sse-payload-rewrite-continuation.test.ts": "responses",
   "concurrent-limit-dispatch.test.ts": "server",
   "hub-upstream-account.test.ts": "server",
-  "embeddings-route.test.ts": "server"
+  "embeddings-route.test.ts": "server",
+  "unified-quota-routes.test.ts": "server"
 }

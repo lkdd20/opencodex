@@ -122,18 +122,15 @@ State-changing: no. JSON mode: `envelope`.
 
 ### `ocx account agy`
 
-Usage: `ocx account agy list | add <name> | use <name|default> | remove <name>`
+Usage: `ocx account agy list | add [name] | use <name|default> | remove <name>`
 
-Register and manually select a host-local Antigravity ACP sign-in.
+Register and select a host-local Antigravity ACP sign-in.
 
 State-changing: yes. JSON mode: `none`.
 
-| Method | Route |
-|---|---|
-| GET | `/api/antigravity-acp/accounts` |
-| POST | `/api/antigravity-acp/accounts` |
+Drives no management route.
 
-- List is read-only. Add opens agy's interactive login. Use applies to new ACP turns. Remove deletes a named local profile. Removing the selected profile restores the default.
+- Runs on this machine and sends no management request. List is read-only and prints names only. Add opens agy's interactive login. Use sets the starting account for new ACP turns; accountPoolStrategy on the provider decides when another account serves. Remove deletes a named local profile. Removing the selected profile restores the default.
 
 ### `ocx account import-orca`
 
@@ -283,7 +280,7 @@ State-changing: yes. JSON mode: `envelope`.
 - A bare invocation reads and never writes.
 - The APPLIED value is echoed, not the requested one, so a server-side normalization stays visible.
 - Values are not re-validated in the CLI: the server owns the strategy names and the 1-100 sticky bound.
-- One route answers for every pool kind and declares which fields that kind honours in `supported`, so an unsupported field is a stated null rather than an absence. `anthropic` alone carries `quotaWindow`. Generic-provider settings steer selection only while `pool.kernel` is on. The legacy per-pool paths still work and are unchanged.
+- One route answers for every pool kind and declares which fields that kind honours in `supported`, so an unsupported field is a stated null rather than an absence. `anthropic` alone carries `quotaWindow`. Generic-provider settings steer selection by default unless `pool.kernel` is explicitly set to `false`. The legacy per-pool paths still work and are unchanged.
 
 ### `ocx account sticky`
 
