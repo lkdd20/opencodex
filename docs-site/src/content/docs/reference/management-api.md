@@ -886,8 +886,8 @@ Labels are read on login/import or refresh, never inferred from quota percentage
 | `DELETE /api/oauth/accounts` | Remove one account | 400 invalid provider/id; 404 account missing; `oauth_mutation_busy` |
 | `PUT /api/oauth/accounts/active` | Select the active OAuth account | 400 invalid provider/account; 404 account missing; 409 account paused; `oauth_mutation_busy`; 503 `affinity_reset_not_persisted` (Anthropic: `selectionCommitted: true`, `retryable: true`; account change saved; resend the same request even if already active) |
 | `PUT /api/oauth/accounts/pause` | Pause or resume one Anthropic or generic OAuth account. Body `{ provider, accountId, paused }`; pausing the active account selects the next usable account when available. Pause is durable and independent of pool enablement; resume preserves health and credentials. | 400 unsupported provider or invalid body; 404 account missing; `oauth_mutation_busy`; 503 `affinity_reset_not_persisted` (Anthropic: `pauseCommitted: true`, `retryable: true`; pause state saved; preserve the account and pause state, add `retryAffinityReset: true`, and retry to confirm the reset even after a server restart) |
-| `GET, PUT, PATCH /api/pool/settings` | Read or update pool policy for any kind (codex, anthropic, generic); answers with the same keys for all three and declares in `supported` which the kind honours; `inert` is true for a generic pool while `pool.kernel` is off, when its stored `strategy`, `stickyLimit` and `autoSwitchThreshold` are not consumed; it is always false for codex and anthropic and never describes `enabled` | 400 unknown provider, a field the kind does not support, or an invalid value |
-| `GET, PUT, PATCH /api/oauth/accounts/pool` | Legacy per-pool policy for Anthropic and generic OAuth providers; superseded by `/api/pool/settings` and kept for existing clients | 400 codex or api-key provider, or invalid policy |
+| `GET /api/codex-auth/accounts`, `GET /api/oauth/accounts`, `GET /api/providers/keys` with `X-OpenCodex-Pool-Circuits: 1` | Include an optional `pool` object on a nonempty roster. It uses the pool settings aggregate and restricts the account circuit map to visible IDs. This header starts no quota probes. | Relays omit the header. |
+| `GET /api/pool/settings?provider=<id>`, `PUT /api/pool/settings` | Read pool policy for one provider. PUT takes `provider` and a partial policy in the JSON body, e.g. `{"provider":"openai","upstreamFailoverThreshold":3}`. Check `supported` for strategy, stickyLimit, autoSwitchThreshold, nativeMessages (Anthropic), maxConcurrentPerAccount (Kiro, null clears) and cacheAffinity (API keys). A numeric `upstreamFailoverThreshold` independently advertises Codex failover support (0–20, default 3, 0 disables). For generic OAuth, null clears strategy, stickyLimit or autoSwitchThreshold. | 400 unknown provider, unsupported field or invalid value. PUT can return 409 if another writer removes the provider or changes its pool type before the save, or if an Anthropic save cannot be confirmed. Reload the configuration and use GET to verify the provider, pool type and current settings before submitting a revised update. |
 | `POST /api/oauth/accounts/clear-cooldown` | Clear one OAuth account's runtime cooldown | 400 invalid provider/account |
 | `PUT /api/oauth/accounts/alias` | Set or clear an OAuth account alias | 400 invalid provider/account/alias |
 | `GET, POST, DELETE /api/providers/keys` | List masked provider keys, add/activate one, or remove one | 400 invalid input; 404 provider/key missing |
@@ -902,7 +902,7 @@ The dashboard retains an unconfirmed affinity-reset warning even when the saved 
 `POST /api/oauth/login/cancel` can also dismiss the selected settled failed login attempt. It leaves stored credentials and successful login results intact; status then reports the remaining flow or idle. Cancelling an in-progress attempt still records its cancelled outcome. For xAI, an unknown, successfully completed or other-provider `flowId` returns `{ok:true,cancelled:false}` without affecting another attempt; a non-string or over-128-character ID returns 404. Omitting it targets the latest attempt.
 
 
-For Anthropic, `routes` is an ordered array of `{name, match, accounts, fallback?}` rules on both settings endpoints. GET and write echoes include `routes` (`null` when absent); unified DTOs expose `routes: null` for other kinds. A supplied `routes` on another kind is rejected. Omission preserves rules, `[]` matches nothing, and `null` clears them. The `accounts` values are stored IDs; removed IDs remain valid in a rule so re-adding an account can restore routing. Management responses retain valid configured names; request logs identify a match only as `route:#<n>` (1-based list position). If a hand-edited stored rule is invalid, both settings GETs return `routes: null` and a `routesError` diagnostic instead of presenting that rule as valid; the stored value remains available for correction. Valid or absent rules omit `routesError`.
+For Anthropic, `routes` is an ordered array of `{name, match, accounts, fallback?}` rules on `/api/pool/settings`. GET and PUT responses include `routes` (`null` when absent). Other pool kinds return `routes: null`. A supplied `routes` on another kind is rejected. Omission preserves rules, `[]` matches nothing, and `null` clears them. The `accounts` values are stored IDs; removed IDs remain valid in a rule so re-adding an account can restore routing. Management responses retain valid configured names; request logs identify a match only as `route:#<n>` (1-based list position). If a hand-edited stored rule is invalid, `GET /api/pool/settings?provider=anthropic` (or `provider=anthropic2`) returns `routes: null` and a `routesError` diagnostic instead of presenting that rule as valid; the stored value remains available for correction. Valid or absent rules omit `routesError`.
 
 Credential list responses are deliberately masked. OAuth access tokens and complete provider API
 keys are not returned to dashboard clients.
@@ -991,6 +991,64 @@ setting interacts with `claudeCode.enabled` across upgrades and downgrades.
 When an asynchronous native-profile update waits for another local process to release the
 credential-publication lock, `/healthz` can still answer. The update keeps its existing 10-second
 lock-acquisition deadline and starts writing only after it owns the lock.
+
+### Proxy engine and capabilities
+
+Run `ocx resolve --json` to see the running proxy's `liveness.engine` when available.
+The public `GET /healthz` response also includes `stateSchema`, a per-start `bootId` and
+`buildSha` (null for an unpackaged build). Engine names are for display.
+
+Use authenticated `GET /api/system/capabilities` for feature checks. Schema 1 includes
+`component`, `version`, `engine`, `buildSha`, `protocol`, readable format ranges in
+`stateRead`, feature lists in `required` and `optional`, and native interface versions in `abi`.
+Ignore unfamiliar optional features. If a required feature is unknown, update the client
+before starting a turn. Older servers without this endpoint support only baseline behavior.
+Discard cached results whenever the process, boot ID or build changes.
+
+### Proxy engine selection
+
+Open **Proxy → Overview** in the Modern dashboard or run `ocx status` to compare
+the requested engine with the one this build runs. The optional `engine` string
+in `config.json` applies to the entire proxy. This release runs TypeScript (`ts`).
+If you open a home configured for `rust` or a newer engine, the proxy starts on
+TypeScript and keeps the saved name across unrelated edits. Provider routing stays unchanged.
+
+`ocx status --json`, authenticated `GET /api/system/capabilities` and
+`GET /api/system/health` report the selection. For example, a Rust request returns
+
+```json
+{
+  "engineSelection": {
+    "requested": "rust",
+    "engine": "ts",
+    "blockers": [
+      {
+        "kind": "version",
+        "id": "rust-engine",
+        "message": "Rust is unavailable in this version. The proxy uses TypeScript."
+      }
+    ]
+  }
+}
+```
+
+An unfamiliar name produces `unknown-engine`. If the home cannot be locked,
+`home-lock-unsupported` also blocks engine changes. An unreadable or newer
+configuration can produce `engineSelectionUnavailable: true`. The HTTP diagnostics
+shorten names longer than 4,096 UTF-16 code units and set `requestedTruncated: true`.
+The file retains the full name.
+
+To explicitly choose TypeScript, run `ocx config set engine ts` or send
+`PUT /api/settings` with only `{"engine":"ts"}`. To return to the default,
+run `ocx config unset engine`. A blocked change leaves the file untouched.
+The API returns HTTP 409, and the CLI exits with a nonzero status. Use
+`--json` to read `code: "engine_blocked"` and `engineSelection.blockers`.
+
+To restore a backup, use `ocx config import <path> --yes`. A saved engine name
+such as `rust` is restored even when this build cannot run it. The proxy keeps
+using TypeScript. Add `--json` to see the restored preference and its blockers
+in `engineSelection`. An import without an engine keeps the existing preference.
+An active home-lock restriction still blocks replacing the preference.
 
 ### Home identity and the served-by header
 
@@ -1196,6 +1254,8 @@ the 503 without reporting model capacity; provider overload errors retain their 
 
 | Method and path | Purpose | Notable errors |
 | --- | --- | --- |
+| `GET /api/feature-safety` | List the [feature kill switches](/troubleshooting/turn-off-a-feature/), what turned each feature off, and whether a change waits for a restart | — |
+| `PUT /api/feature-safety` | Turn one feature off or on in `feature-safety.json` with `{"feature": "grok-acp", "disabled": true}`. A feature named in `OCX_DISABLE_FEATURES` stays off | 400 unknown feature or invalid body; 409 configuration busy; 500 file could not be saved |
 | `GET /api/system/memory` | Return scalar process, heap, stream, response-state, watchdog, and active-turn metrics. `requestContainers` reports the [shared limit for very large requests](/reference/inbound-body-admission/#several-very-large-requests-at-once). Response-state diagnostics include spill-write status, consecutive failures, fixed privacy-safe failure class, and last failure/success timestamps. `spillLastWriteFailureOrigin` is `retry_returned_timeout`, `timeout_memo_refusal`, or null; cumulative `spillAclRetryReturnedTimeouts` and `spillAclTimeoutMemoRefusals` count terminal failed publications; cumulative `spillCapacityRefusals` and `spillHeadroomEvictions` count continuations refused at the spill ceiling and continuations evicted to make room for a newer one. See [Windows spill diagnostics](/troubleshooting/windows-memory/) for process-local semantics. Raw errors and paths are never returned. | — |
 | `POST /api/system/restart` | Begin a drain-aware process restart without removing client injection; optional JSON `drainGraceMs` explicitly shortens the default 60s grace | Returns 202; repeated calls report the existing grace; 400 invalid body or grace |
 | `POST /api/stop` | Stop the service, restore native Codex, remove managed Grok injection, and drain the proxy | 409 service ownership conflict; 409 `respawnable_service` when a Windows Task Scheduler wrapper could respawn the proxy and the caller is not `ocx stop` (nothing is changed); 409 `self_unload_service` when this proxy is running as the installed launchd/systemd service, because stopping the manager from inside it would end the process before native Codex is restored — run `ocx stop` instead (nothing is changed); 409 when the installed manager refuses to stop; 409 `service_state_unknown` when the Task Scheduler state cannot be read (nothing is changed; repair the query and retry), or when the Windows checked service stop does not finish within the route's cap (6 s; 4 s for a leftover wrapper of a deleted task). On Windows a request from `ocx stop` whose receipt records that the CLI already ran the checked service stop does not repeat it |
@@ -1218,7 +1278,7 @@ manager. Its routes are:
 
 | Method and path | Purpose | Notable errors |
 | --- | --- | --- |
-| `GET, POST, DELETE /api/codex-auth/accounts` | List/refresh or delete Codex accounts. POST is retained as a disabled compatibility endpoint; successful DELETE responses include `catalogRefreshPending`. | POST always returns 403 `manual_import_disabled`; 400 invalid DELETE input |
+| `GET, DELETE /api/codex-auth/accounts` | List/refresh or delete Codex accounts. DELETE → `catalogRefreshPending` | 400 (DELETE) |
 | `PUT /api/codex-auth/accounts/alias` | Set or clear an account alias | 400 invalid account/alias |
 | `PUT /api/codex-auth/accounts/pause` | Manually pause or resume an account and its existing matching main/pool entries; returns `affectedAccountIds` | 400 invalid account/state; 404 missing account; 503 main identity busy or unreadable |
 | `PUT /api/codex-auth/accounts/pause-exhausted` | Pause accounts whose quota is exhausted | Mutation-lock failures become 503 |
@@ -1229,9 +1289,6 @@ manager. Its routes are:
 | `PUT /api/codex-auth/auto-switch` | Set the global quota threshold with `{ threshold }`, or an account override with `{ id, threshold }`; `null` restores global inheritance, and `__main__` selects the Desktop login | 400 invalid id/threshold; 404 missing account |
 | `GET /api/codex-auth/preserve-signed-in` | Read policy, current `affectedAccountIds`, `identityKnown`, `nextAccountId`, `nextUsesSignedInQuota` (actual next choice, even when disabled), `pinnedAccountId`, `bindings`, `priorityFailbackEnabled`, and `fallbackConsumesSignedInQuota` | 503 native profile busy/unreadable |
 | `PUT /api/codex-auth/preserve-signed-in` | Strict `{ enabled: boolean, applyToBound?: boolean }`; explicit `applyToBound: true` requires enabled, releases affected bindings/pin for next request; reports `releasedPin` | 400 invalid body; 503 native profile busy/unreadable |
-| `PUT, PATCH /api/codex-auth/pool-strategy` | Update Codex account-pool selection strategy | 400 invalid strategy/config |
-| `PUT /api/codex-auth/failover` | Set the account failover threshold | 400 invalid threshold |
-| `GET /api/codex-auth/quota` | Read cached quota state by account | — |
 | `GET /api/codex-auth/low-quota-events?limit=20` | Read only this server’s last 0–100 low-quota log/notice and pause-save events (default 20); includes account id and status (`logged` for the default log-only alert or a host without a supported notifier; `delivered` when the opted-in OS notifier accepted the notice; `failed` when it failed or timed out; `cancelled` when its episode ended first; `succeeded` for a completed pause save) | 400 invalid limit; management authentication required |
 | `GET /api/codex-auth/reset-credits` | Inspect an account's credit inventory. Add `confirmAccount=1` to request an opaque `accountReceipt` for that inventory. `sessionCanSpend` says whether the session that made this read may also consume a credit. | 400 missing account id; upstream status passthrough; 500 lookup failure |
 | `POST /api/codex-auth/reset-credits/consume` | Consume an eligible reset credit; the server chooses which one. Optional `operationId` (UUIDv4) makes the redemption idempotent: the same id replays one durable outcome instead of spending a second credit. Requires a current human dashboard session; admin tokens and remembered-admin sessions are refused. | 400 missing account id or invalid `operationId`; 403 `session_required`; 409 `identity_mismatch` when the id belongs to another account; 409 `target_mismatch` or `target_conflict` (see below); upstream status passthrough; 503 `server_busy`, `capacity`, or `unavailable`; 500 consume failure |

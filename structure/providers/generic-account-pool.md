@@ -31,6 +31,35 @@ are excluded. `tests/oauth/generic-session-affinity.test.ts` and
 
 `src/types/provider.ts` declares the optional `sessionAffinity` mode; omission keeps existing behavior. The OAuth provider table lives in `src/oauth/provider-table.ts` and remains exported from `src/oauth/index.ts`.
 
+## Credential storage
+
+Under the auth lock, `src/oauth/store.ts` normalizes only usable accounts for routing.
+`src/oauth/store-fields.ts` keeps unknown provider entries, account-set fields, unreadable rows
+and per-account and token extensions for the write. The stable account ID binds extensions to
+their owner across refresh and selection. This includes unknown keys within provider token
+metadata and per-model fields on a validated Microsoft 365 roster, matched by account and
+model ID. Removing a row retains the relative order of readable and unreadable survivors.
+Pause evidence and credential proof extensions remain bound to their own revisions.
+Legacy flat extensions move into the credential.
+Validation still owns known fields, including rejected request prompts and headers.
+Logout drops the account and its extensions and scrubs its provider from the downgrade backup.
+If the selected row is unreadable, a fallback used by this reader leaves the stored choice and
+its revisions intact on unrelated writes. Selection changes and routing policy revisions, including
+a pause that promotes another account, publish their own choice and revision. Removing a row
+advances the revision even when every remaining row is unreadable. A surviving opaque
+selection keeps its account ID and moves its selection markers to the new revision.
+Unreadable siblings survive the last usable account's logout. Deleting the entire provider slot
+removes its whole section.
+
+Both this store and the [Codex pool](codex-pool-token-lifecycle.md) read the original bytes
+through `src/local-credentials/store-document.ts`. The [state format guard](../state-formats.md#stores-in-a-newer-format)
+checks the root version and minimum reader before recovery. A newer format stays untouched
+even on explicit login. Reads create no backup. Writers refuse I/O
+errors, unsupported JSON roots and changes to the bytes before atomic replacement. Only an
+explicit login can replace undecodable or syntactically broken JSON. It first saves the exact
+bytes in a private, exclusive `.invalid-*` file and registers the path in an owned home.
+Backup or registration failure stops replacement. See `tests/oauth/oauth-store-preservation.test.ts`.
+
 ## Refresh token safety
 
 Providers may retire a refresh token as soon as they answer a refresh. A lost answer must not
@@ -80,6 +109,16 @@ Antigravity sibling discovery passes its root/cache authority through `src/oauth
 generic refresh dispatch. `src/oauth/refresh-intent.ts` owns refresh intent and file-lock operations; `src/oauth/store.ts` preserves their public exports. `src/oauth/refresh-lock.ts` owns locked refresh execution, re-exported by the OAuth runtime. After the account lock is acquired and newer credentials are adopted,
 stale discovery stops before the token request without marking the account for reauthentication.
 A rotation already dispatched still persists its result under the existing credential CAS.
+
+For generic, xAI and Anthropic refreshes, `src/oauth/refresh-commit.ts` keeps the account lock
+and the bounded refresh slot when the [home fence](../home-lease.md#taking-over-and-the-writer-epoch)
+refuses a rotated credential. Callers see the refusal. The owner renews its lock and retries only
+the store mutation with backoff outside the store queue. A queue refusal or a timeout acquiring
+`auth.store.lock` during this retry leaves the successor pending. It rechecks the home, epoch, account
+login, credential generation, lock ownership and any Anthropic attempt before publication.
+A replacement wins. The pending credential exists only in memory, so process exit before repair
+can require a new login.
+
 An independent consumer sharing a discovery-cancelled flight releases its waiter permit before
 one new resolution attempt. Callers carrying discovery authority keep the cancellation; unknown
 stale outcomes, including post-dispatch uncertainty, never receive this automatic retry.
@@ -110,7 +149,11 @@ Eligibility reuses the selection readers, once per quota family a known model ha
 
 `isPoolKernelActive` in `src/oauth/pool-kernel.ts` (re-exported by `src/providers/account-pool/unified-pool-contract.ts`) defaults `pool.kernel` to active unless explicitly set to `false`. All generic OAuth providers therefore honor configured non-quota strategies (`round-robin`, `fill-first`, `reset-first`, `sticky-cache`, and Kiro's `least-loaded`) out of the box without requiring manual `pool.kernel: true`; explicit `pool.kernel: false` remains reversible and reports `inert: true`.
 
-`src/providers/account-pool/unified-pool-contract.ts` derives per-account and provider-aggregate circuit-breaker states (`closed`, `open`, `half-open`) across Codex, Anthropic OAuth, Generic OAuth, API-key pools, and Mistral Vibe (ACP) profile pools (`kind: "vibe-acp"`), validates API-key pool strategy (`apiKeyPoolStrategy`) and `cacheAffinity` (`auto`, `session`, `turn`, `off`) on `/api/pool/settings` (`kind: "api-key"`), and supplies `nonCodexLivePoolHealthEvidence` to `src/routing/health.ts` so policy routing honors live cooldowns across every provider rather than Codex alone — including live per-account Meta Muse 429 observations (`deriveServerMuseLimitObservationsByAccount`) and Vibe profile cooldowns. `POST /api/oauth/accounts/clear-cooldown` lifts account-wide and family-scoped cooldowns for both Anthropic OAuth instances and Generic OAuth providers through their respective pool clear operations. For Muse, `clearGenericAccountCooldown` also suppresses retained observations up to the clear time. Later requests can open the circuit again.
+`src/providers/account-pool/circuit-state.ts` derives each account’s circuit state (`closed`, `open`, `half-open`). The Codex roster reads its cooldown and soft-avoid deadlines through this module without loading the cross-provider collectors.
+
+`src/providers/account-pool/unified-pool-contract.ts` aggregates circuit states across Codex, Anthropic OAuth, Generic OAuth, API-key pools, and Mistral Vibe (ACP) profile pools (`kind: "vibe-acp"`), validates API-key pool strategy (`apiKeyPoolStrategy`) and `cacheAffinity` (`auto`, `session`, `turn`, `off`) on `/api/pool/settings` (`kind: "api-key"`), and supplies `nonCodexLivePoolHealthEvidence` to `src/routing/health.ts` so policy routing honors live cooldowns across providers, including live per-account Meta Muse 429 observations (`deriveServerMuseLimitObservationsByAccount`) and Vibe profile cooldowns. `POST /api/oauth/accounts/clear-cooldown` lifts account-wide and family-scoped cooldowns for both Anthropic OAuth instances and Generic OAuth providers through their respective pool clear operations. For Muse, `clearGenericAccountCooldown` also suppresses retained observations up to the clear time. Later requests can open the circuit again.
+
+`src/oauth/health.ts` projects the circuit and health label from one cooldown snapshot. For Meta Muse, the roster uses the same snapshot of retained 429 observations and stored cooldowns as its pool map. Paused accounts and accounts awaiting reauthentication retain inline 429 evidence but stay outside the pool map and routing aggregate. A manual clear retires the observation for both projections. A reauthentication label takes precedence over the cooldown label while an account-wide or family hold still appears as an open or half-open circuit.
 
 Shared GUI controls live in `gui/src/components/pool/` (`AccountPoolBar.tsx`, `AccountRowActions.tsx`, `CircuitBreakerPill.tsx`) backed by the 12-locale `gui/src/i18n/unified-pool-copy.ts`. `ProviderAuthPanel.tsx` wires `AccountPoolBar` for every Generic OAuth provider and multi-API-key provider, wires `AccountRowActions` / `CircuitBreakerPill` for live cooldown clearing, and omits the duplicate `AccountQuotaTable` above `CodexAccountPool` so `#codex-set` and `Providers → OpenAI` share one canonical Codex pool surface. `AnthropicAccountPoolSettings.tsx` displays configured model routes and `routesError` diagnostics with a `Clear routes` action. Each provider remains a completely separate provider with its own account type and hooks preserved.
 

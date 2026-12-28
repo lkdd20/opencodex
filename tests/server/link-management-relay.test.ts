@@ -214,7 +214,7 @@ async function startRelayFixture(): Promise<void> {
     accessToken: "access-pool-expired", refreshToken: "refresh-pool-expired",
     expiresAt: Date.now() - 60_000, chatgptAccountId: "acct-pool-expired",
   });
-  // A malformed, loosely permitted OAuth store: a Home load backs it up and tightens it.
+  // A malformed, loosely permitted OAuth store: a Home load tightens permissions without making a backup.
   writeFileSync(home.path("auth.json"), "{ not json", { mode: 0o644 });
   const { saveConfig } = await import("../../src/config");
   writeLinkStore(linkStorePath(), {
@@ -590,11 +590,13 @@ describe("Remote Link management relay on the Home", () => {
         organizationName: "Synthetic Workspace",
       } }],
     } }), { mode: 0o600 });
-    const response = await get(await linkBase(), "/v1/link-management/api/oauth/accounts?provider=anthropic", LINKED_KEY);
+    const response = await get(await linkBase(), "/v1/link-management/api/oauth/accounts?provider=anthropic", LINKED_KEY,
+      { headers: { "X-OpenCodex-Pool-Circuits": "1" } });
     expect(response.status).toBe(200);
     const body = await response.json() as { accounts: Array<{ id: string }> };
     expect(body.accounts.map(account => account.id)).toEqual(["fixture-row"]);
     expect(body.accounts[0]).not.toHaveProperty("organizationName");
+    expect(body).not.toHaveProperty("pool");
   });
 
   test("new source filters stay bound to the admitted link key for GET and HEAD", async () => {
@@ -750,6 +752,9 @@ describe("Remote Link management relay on the Home", () => {
     const base = await linkBase();
     const refused: Array<[string, string]> = [
       ["PUT", "/v1/link-management/api/settings"],
+      ["PUT", "/v1/link-management/api/pool/settings"],
+      ["GET", "/v1/link-management/api/pool/settings?provider=openai"],
+      ["PUT", "/v1/link-management/api/codex-auth/active"],
       ["POST", "/v1/link-management/api/providers"],
       ["DELETE", "/v1/link-management/api/providers"],
       ["GET", "/v1/link-management/api/logs"],
@@ -845,7 +850,9 @@ describe("Remote Link management relay on the Home", () => {
     const backups = () => readdirSync(home.root).filter(name => name.startsWith("auth.json.invalid-")).length;
     const backupsBefore = backups();
     await homeRead("/api/oauth/accounts?provider=anthropic");
-    expect(backups()).toBeGreaterThan(backupsBefore);
+    expect(backups()).toBe(backupsBefore);
+    expect(readFileSync(home.path("auth.json"), "utf8")).toBe("{ not json");
+    if (process.platform !== "win32") expect(fs.statSync(home.path("auth.json")).mode & 0o777).toBe(0o600);
     externalCalls = [];
     await homeRead("/api/provider-quotas");
     expect(externalCalls.some(url => url.includes("openrouter.ai"))).toBe(true);

@@ -3,6 +3,8 @@ import { accountProbeCopy } from "./account-probe-copy";
 import { shellV2Copy } from "./shell-v2-copy";
 import { codexCliUpdateCopy } from "./codex-cli-update-copy";
 import { remoteLinkDiagnosticsCopy } from "./remote-link-diagnostics-copy";
+import { logsHistoryCopy } from "./logs-history-copy";
+import { remoteLinkParityCopy } from "./remote-link-parity-copy";
 import { clientDeliveryCopy } from "./client-delivery-copy";
 import { remoteLinkChildCopy } from "./remote-link-child-copy";
 import { remoteLinkChildQuotaCopy } from "./remote-link-child-quota-copy";
@@ -171,6 +173,8 @@ export const en = {
   ...shellV2Copy("en"),
   ...codexCliUpdateCopy("en"),
   ...remoteLinkDiagnosticsCopy("en"),
+  ...logsHistoryCopy("en"),
+  ...remoteLinkParityCopy("en"),
   ...clientDeliveryCopy("en"),
   ...remoteLinkChildCopy("en"),
   ...remoteLinkChildQuotaCopy("en"),
@@ -477,7 +481,6 @@ export const en = {
   "app.logoAria": "opencodex logo",
   "app.claudeOn": "Claude ON",
   "app.claudeOff": "Claude OFF",
-  "theme.label": "Theme",
   "theme.light": "Light",
   "theme.dark": "Dark",
   "theme.system": "System",
@@ -673,6 +676,12 @@ export const en = {
   "dash.status": "Status",
   "dash.online": "Online",
   "dash.offline": "Offline",
+  "dash.engine.running": "Running engine",
+  "dash.engine.requested": "Requested engine",
+  "dash.engine.rust": "Rust is unavailable in this version.",
+  "dash.engine.unknown": "This version does not recognize the requested engine.",
+  "dash.engine.lock": "OpenCodex cannot lock this home. Engine changes are blocked.",
+  "dash.engine.unavailable": "Engine selection unavailable. Check config.json.",
   "dash.version": "Version",
   "dash.uptime": "Uptime",
   "dash.providers": "Providers",
@@ -1375,7 +1384,6 @@ export const en = {
   "logs.autoRefresh": "Auto-refresh",
   "logs.noRequests": "No requests yet.",
   "logs.loadError": "Could not load request logs.",
-  "logs.filter.surface.label": "Surface",
   "logs.filter.model.all": "All models",
   "logs.filter.provider.label": "Provider",
   "logs.filter.provider.all": "All providers",
@@ -1429,8 +1437,6 @@ export const en = {
   "logs.cost.lowerBound": "≥{amount}",
   "logs.cost.unavailable": "—",
   "logs.detail.conversation": "Conversation",
-  "logs.badge.claude": "Claude",
-  "logs.badge.grok": "Grok",
   "logs.col.time": "Time",
   "logs.col.request": "Request",
   "logs.col.model": "Model",
@@ -1816,7 +1822,6 @@ export const en = {
   "usage.companion.modelsShowAll": "Show all",
   "usage.companion.hideProviders": "Hide providers",
   "usage.workspace.report": "Usage report",
-  "usage.workspace.sections": "Usage sections",
   "usage.coverage.measured": "Measured",
   "usage.coverage.reported": "Provider reported",
   "usage.coverage.estimated": "Estimated",
@@ -1828,8 +1833,6 @@ export const en = {
   "usage.col.inputTokens": "Input tokens",
   "usage.col.outputTokens": "Output tokens",
   "usage.col.tokPerSec": "Output tok/s",
-  "usage.col.cacheHits": "Cache hits",
-  "usage.col.cacheWrites": "Cache writes",
   "usage.col.cacheHitRate": "Hit rate",
   "usage.throughput.title": "End-to-end output throughput: summed output tokens over summed wall-clock duration across {samples} measured attempt(s). It includes pre-decode wait time, so it runs below steady-state decode speed; requests without measured tokens or duration are excluded.",
   "usage.throughput.unmeasured": "No request for this row reported both output tokens and duration, so there is no throughput to average.",
@@ -2149,7 +2152,7 @@ export const en = {
   "pws.noMatchFilters": "No providers match the filters.",
   "pws.noProvidersConfigured": "No providers configured.",
   "pws.workspaceMainAria": "Provider details",
-  "pws.detailComingSoon": "Detail view coming soon — use the classic view to manage this provider.",
+  "pws.detailComingSoon": "Provider details are coming soon.",
   "pws.selectPrompt": "Select a provider from the list.",
   "pws.connectFirst": "Connect your first provider",
   "pws.empty.browseFree": "Browse free providers",
@@ -2712,7 +2715,6 @@ export const en = {
   "nav.expandSidebar": "Expand sidebar",
   "pws.refreshAllQuotas": "Refresh all quotas",
   "pws.quotaRefreshDone": "Quota check complete",
-  "integrations.subtitle": "Connect clients to opencodex, manage credentials, and restore client configuration.",
   "integrations.tabsLabel": "Integration surfaces",
   "integrations.tab.overview": "Overview",
   "integrations.tab.keys": "API Keys",

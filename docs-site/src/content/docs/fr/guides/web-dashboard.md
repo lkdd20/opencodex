@@ -208,7 +208,7 @@ OpenCodex demandent à Codex de transmettre les remplacements à `spawn_agent` ;
 
 ## Sessions, clés et usage Remote Hub
 
-Le plan de gestion du tableau de bord est séparé du trafic modèle direct client→hub. **Connexion → Clés API** affiche les rotations en attente, montre le secret de remplacement une seule fois et exige une validation ou une annulation explicite. La déconnexion du navigateur n'invalide que la session courante. L'usage connecté vient du hub filtré par `apiKeyId`; l'usage déconnecté est local, sans réplication.
+Le plan de gestion du tableau de bord est séparé du trafic modèle direct client→hub. **Routage → Clés API** affiche les rotations en attente, montre le secret de remplacement une seule fois et exige une validation ou une annulation explicite. La déconnexion du navigateur n'invalide que la session courante. L'usage connecté vient du hub filtré par `apiKeyId`; l'usage déconnecté est local, sans réplication.
 
 ### Afficher une clé API enregistrée
 
@@ -268,6 +268,14 @@ prochaine récupération de capacité. Consultez
 [Capacité du pool dans la vue d'ensemble des fournisseurs](/fr/guides/providers/#aperçu-de-la-capacité-du-pool-des-fournisseurs)
 pour les champs affichés, la signification d'une couverture incomplète et la limite de cette information au routage.
 
+## Comptes et limites · Multi-authentification
+
+- Dans **Afficher plus d’actions**, activez **Utiliser le quota inclus restant** pour continuer à utiliser le compte au-delà du seuil de bascule. Les crédits payants gardent leurs réglages. Sur l’emplacement de connexion intégré de Codex Desktop, ce choix contourne aussi le verrou de quota principal, même après un changement de compte.
+- Dans **Paramètres avancés**, **Préserver le quota du compte connecté** privilégie les autres comptes pour les nouvelles sessions. Les requêtes de secours ou ciblant un compte précis peuvent encore consommer ce quota. Les sessions existantes gardent leurs associations.
+- Confirmez séparément **Libérer les liaisons existantes** pour libérer les associations et tout épinglage correspondant avant la prochaine requête. L’aperçu peut changer. Le serveur utilise le compte de bureau, les comptes liés et l’épinglage en vigueur à l’envoi. Désactiver le réglage ne les restaure pas.
+- Les comptes Codex en pause du pool et les comptes Anthropic OAuth compatibles proposent **Reprendre si le compte est opérationnel**. En cas d’échec de la vérification d’utilisation, le tableau de bord explique pourquoi le compte reste en pause. Vous pouvez toujours choisir **Reprendre** manuellement.
+- Ouvrez **Historique des quotas** dans **Afficher plus d’actions** pour un compte enregistré ou **Fenêtres du pool** sous le pool. Les relevés en cache sont chargés à l’ouverture sans consommer de quota. La comparaison des fenêtres de cinq heures ne planifie aucune activation.
+
 ## Mettre le dépôt en vedette relève de votre choix, pas de celui d'un agent
 
 Le bouton étoile de la barre latérale — et la question unique posée par `ocx start` dans un terminal
@@ -304,7 +312,7 @@ L'interface graphique est un client léger de l'API JSON de gestion du proxy. Pa
 | `GET /api/key-providers` · `GET /api/oauth/providers` | Lire les catalogues de fournisseurs à clé API et OAuth. |
 | `POST /api/oauth/login` · `GET /api/oauth/status` | Démarrer le flux OAuth d'un fournisseur et interroger son état jusqu'à son achèvement. |
 | `GET /api/codex-auth/accounts?refresh=1` | Répertorier le compte principal et les comptes du pool, forcer l'actualisation des quotas et signaler les états `hasCredential` du compte principal et `needsReauth` définitif. |
-| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/codex-auth/failover` | Sélectionner le compte de la prochaine requête et configurer le routage du pool. |
+| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/pool/settings` | Sélectionner le compte de la prochaine requête et configurer le routage du pool. |
 | `GET /api/codex-auth/active` · `PUT /api/codex-auth/accounts/priority` | Lire le compte effectif — notamment `pinned` et le compte désigné par `pinnedAccountId` — et définir l'ordre de sélection d'un compte. |
 | `POST /api/codex-auth/login` · `GET /api/codex-auth/login-status` | Ajouter un compte au groupe au moyen d’une connexion dans le navigateur. |
 | `GET /api/logs?tail=50&limit=20&offset=0&provider=...&status=5xx` | Lire les métadonnées des requêtes récentes avec des filtres facultatifs de fin de journal, de fournisseur et d'état exact ou par classe. Avec `limit`/`offset`, la pagination remonte depuis la ligne la plus récente (`offset=0` renvoie la dernière page). Forme de la réponse : `{ timeZone, generatedAt, total, logs }`, où `total` est le nombre de lignes filtrées avant pagination. |

@@ -3,6 +3,8 @@ import { accountProbeCopy } from "./account-probe-copy";
 import { shellV2Copy } from "./shell-v2-copy";
 import { codexCliUpdateCopy } from "./codex-cli-update-copy";
 import { remoteLinkDiagnosticsCopy } from "./remote-link-diagnostics-copy";
+import { logsHistoryCopy } from "./logs-history-copy";
+import { remoteLinkParityCopy } from "./remote-link-parity-copy";
 import { clientDeliveryCopy } from "./client-delivery-copy";
 import { remoteLinkChildCopy } from "./remote-link-child-copy";
 import { remoteLinkChildQuotaCopy } from "./remote-link-child-quota-copy";
@@ -167,6 +169,8 @@ export const es = {
   ...shellV2Copy("es"),
   ...codexCliUpdateCopy("es"),
   ...remoteLinkDiagnosticsCopy("es"),
+  ...logsHistoryCopy("es"),
+  ...remoteLinkParityCopy("es"),
   ...clientDeliveryCopy("es"),
   ...remoteLinkChildCopy("es"),
   ...remoteLinkChildQuotaCopy("es"),
@@ -472,7 +476,6 @@ export const es = {
   "app.logoAria": "Logo opencodex",
   "app.claudeOn": "Claude activado",
   "app.claudeOff": "Claude desactivado",
-  "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
   "theme.system": "Sistema",
@@ -665,6 +668,12 @@ export const es = {
   "dash.status": "Estado",
   "dash.online": "En línea",
   "dash.offline": "Fuera de línea",
+  "dash.engine.running": "Motor en ejecución",
+  "dash.engine.requested": "Motor solicitado",
+  "dash.engine.rust": "Rust no está disponible en esta versión.",
+  "dash.engine.unknown": "Esta versión no reconoce el motor solicitado.",
+  "dash.engine.lock": "OpenCodex no puede bloquear este directorio de inicio. No se puede cambiar de motor.",
+  "dash.engine.unavailable": "Selección de motor no disponible. Revisa config.json.",
   "dash.version": "Versión",
   "dash.uptime": "Tiempo de actividad",
   "dash.providers": "Proveedores",
@@ -1362,7 +1371,6 @@ export const es = {
   "logs.autoRefresh": "Actualizar automáticamente",
   "logs.noRequests": "No hay solicitudes todavía.",
   "logs.loadError": "No se pudo cargar los registros de solicitud.",
-  "logs.filter.surface.label": "Superficie",
   "logs.filter.model.all": "Todos los modelos",
   "logs.filter.provider.label": "Proveedor",
   "logs.filter.provider.all": "Todos los proveedores",
@@ -1416,8 +1424,6 @@ export const es = {
   "logs.cost.lowerBound": "≥{amount}",
   "logs.cost.unavailable": "—",
   "logs.detail.conversation": "Conversación",
-  "logs.badge.claude": "Claude",
-  "logs.badge.grok": "Grok",
   "logs.col.time": "Hora",
   "logs.col.request": "Solicitud",
   "logs.col.model": "Modelo",
@@ -1801,7 +1807,6 @@ export const es = {
   "usage.companion.modelsShowAll": "Mostrar todo",
   "usage.companion.hideProviders": "Ocultar proveedores",
   "usage.workspace.report": "Informe de uso",
-  "usage.workspace.sections": "Secciones de uso",
   "usage.coverage.measured": "Medidos",
   "usage.coverage.reported": "Proveedor informó",
   "usage.coverage.estimated": "Estimaciones",
@@ -1813,8 +1818,6 @@ export const es = {
   "usage.col.inputTokens": "Entrada tokens",
   "usage.col.outputTokens": "Salida tokens",
   "usage.col.tokPerSec": "Tok/s de salida",
-  "usage.col.cacheHits": "Caché hits",
-  "usage.col.cacheWrites": "Caché escribe",
   "usage.col.cacheHitRate": "Tasa de éxito",
   "usage.throughput.title": "Rendimiento de salida de extremo a extremo: suma de los tokens de salida dividida entre la suma del tiempo transcurrido en {samples} intentos medidos. Incluye la espera anterior a la decodificación, por lo que resulta menor que la velocidad de decodificación sostenida; se excluyen las solicitudes sin tokens o duración medidos.",
   "usage.throughput.unmeasured": "Ninguna solicitud para esta fila informó tanto la salida tokens como la duración, por lo que no hay rendimiento promedio.",
@@ -2133,7 +2136,7 @@ export const es = {
   "pws.noMatchFilters": "Ningún proveedor coincide con los filtros.",
   "pws.noProvidersConfigured": "No hay proveedores configurados.",
   "pws.workspaceMainAria": "Detalles del proveedor",
-  "pws.detailComingSoon": "La vista de detalle próximamente — utiliza la vista clásica para administrar este proveedor.",
+  "pws.detailComingSoon": "Los detalles del proveedor estarán disponibles próximamente.",
   "pws.selectPrompt": "Selecciona un proveedor de la lista.",
   "pws.connectFirst": "Conecta a tu primer proveedor",
   "pws.empty.browseFree": "Navegar por proveedores gratuitos",
@@ -2696,7 +2699,6 @@ export const es = {
   "nav.expandSidebar": "Ampliar la barra lateral",
   "pws.refreshAllQuotas": "Actualizar todas las cuotas",
   "pws.quotaRefreshDone": "Comprobación de cuota completa",
-  "integrations.subtitle": "Conectar clientes a opencodex, administrar credenciales y restaurar la configuración del cliente.",
   "integrations.tabsLabel": "Superficies de integración",
   "integrations.tab.overview": "Descripción general",
   "integrations.tab.keys": "Claves",

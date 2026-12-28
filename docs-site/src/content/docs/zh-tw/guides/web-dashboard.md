@@ -155,7 +155,7 @@ Dashboard 的 **Sub-agent delegation** 選擇器會儲存 `injectionModel`，以
 
 ## Remote Hub 工作階段、金鑰與用量
 
-儀表板管理平面與 client→hub 模型流量彼此獨立。**連線 → API 金鑰** 顯示待處理輪替，只顯示一次替代金鑰，並要求明確提交或中止。瀏覽器 logout 只會使目前工作階段失效。連線時從 hub 依 `apiKeyId` 篩選用量；中斷後使用本機記錄，兩者不會鏡像。
+儀表板管理平面與 client→hub 模型流量彼此獨立。**路由 → API 金鑰** 顯示待處理輪替，只顯示一次替代金鑰，並要求明確提交或中止。瀏覽器 logout 只會使目前工作階段失效。連線時從 hub 依 `apiKeyId` 篩選用量；中斷後使用本機記錄，兩者不會鏡像。
 
 ### 查看已儲存的 API 金鑰
 
@@ -193,6 +193,14 @@ Dashboard 的 **Sub-agent delegation** 選擇器會儲存 `injectionModel`，以
   評分；Go/Free 計劃只使用 30d 視窗。
 - **Refresh quotas** 會立即重新讀取帳號 usage，使路由邏輯與頁面上的帳號卡片使用同一份資料。
 - 池帳號的請求日誌使用 `p3fa91c` 這類不透明標籤，不會記錄帳號郵箱。
+
+## 帳號與額度 · 多帳號認證
+
+- 在帳號的「顯示更多操作」中開啟「使用剩餘包含配額」，即可在達到切換門檻後繼續使用該帳號。付費額度設定維持不變。對於 Codex 桌面應用程式的內建登入位置，此設定也會略過主帳號的配額鎖定，切換登入帳號後仍然有效。
+- 在「進階設定」中開啟「保留已登入帳號的配額」後，新工作階段會優先使用其他帳號。備援請求和指定帳號的請求仍可使用該配額。預設會保留現有的工作階段綁定。
+- 另外確認「解除現有綁定」後，系統會在下次請求前解除相關工作階段綁定和相符的釘選。預覽可能變動，實際以送出時的桌面帳號、連結帳號和釘選為準。關閉設定不會復原這些綁定或釘選。
+- 已暫停的 Codex 集區帳號和支援的 Anthropic OAuth 帳號可選擇「狀態正常時恢復」。如果最新用量檢查失敗，畫面會說明帳號仍維持暫停的原因。你也可以手動選擇「恢復」。
+- 開啟已儲存帳號的「顯示更多操作」中的「配額歷史」，或展開帳號池下方的「帳號池視窗」，即可按需讀取快取紀錄。這些操作不消耗配額，比較五小時時段也不會安排自動啟用。
 
 ## 星標是你的決定，不是 agent 的
 
@@ -233,7 +241,7 @@ GUI 是代理 JSON 管理 API 之上的輕量用戶端。常用 endpoint 包括�
 | `GET /api/key-providers` · `GET /api/oauth/providers` | 讀取 API key 和 OAuth provider 目錄。 |
 | `POST /api/oauth/login` · `GET /api/oauth/status` | 啟動 provider OAuth 流程並輪詢完成狀態。 |
 | `GET /api/codex-auth/accounts?refresh=1` | 列出主帳號與池帳號、強制重新整理配額，並回傳主帳號的 `hasCredential` / terminal `needsReauth` 狀態。 |
-| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/codex-auth/failover` | 選擇下一次請求使用的帳號並設定帳號池路由。 |
+| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/pool/settings` | 選擇下一次請求使用的帳號並設定帳號池路由。 |
 | `POST /api/codex-auth/login` · `GET /api/codex-auth/login-status` | 透過瀏覽器登入新增池帳號。 |
 | `GET /api/logs?tail=50&provider=...&status=5xx` | 使用 tail、provider、精確狀態碼或狀態類別篩選近期請求後設資料。 |
 | `GET` / `PUT /api/subagent-models` | 讀取或設定 16 個置頂的 `spawn_agent` override 模型。 |

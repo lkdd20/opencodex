@@ -151,7 +151,7 @@ Dashboard 的 **Sub-agent delegation** 选择器会保存 `injectionModel`，以
 
 ## Remote Hub 会话、密钥与用量
 
-控制台管理平面与 client→hub 的模型流量相互独立。**连接 → API 密钥** 显示待处理轮换，只显示一次替换密钥，并要求显式提交或中止。浏览器 logout 只使当前会话失效。连接时从 hub 按 `apiKeyId` 过滤用量；断开后使用本地记录，两者不会镜像。
+控制台管理平面与 client→hub 的模型流量相互独立。**路由 → API 密钥** 显示待处理轮换，只显示一次替换密钥，并要求显式提交或中止。浏览器 logout 只使当前会话失效。连接时从 hub 按 `apiKeyId` 过滤用量；断开后使用本地记录，两者不会镜像。
 
 ### 查看已保存的 API 密钥
 
@@ -213,6 +213,14 @@ Providers 概览会单独汇总 Pool 模式的显示专用加权容量估算，�
 下一次容量恢复。可见字段、覆盖不完整的含义以及路由边界，请参阅
 [提供商概览中的账户池容量](/zh-cn/guides/providers/#提供商概览中的账户池容量)。
 
+## 账号与额度 · 多账号认证
+
+- 在账号的「显示更多操作」中开启「使用剩余包含配额」，即可在达到切换阈值后继续使用该账号。付费额度设置保持不变。对于 Codex 桌面应用的内置登录槽位，此设置还会绕过主账号的配额锁定，切换登录账号后仍然有效。
+- 在「高级设置」中开启「保留已登录账号的配额」后，新会话会优先使用其他账号。回退请求和指定账号的请求仍可使用该配额。默认保留现有会话绑定。
+- 单独确认「解除现有绑定」后，下次请求前会解除相关会话绑定和匹配的固定选择。预览可能变化，实际以提交时的桌面账号、关联账号和固定选择为准。关闭设置不会恢复这些绑定或固定选择。
+- 已暂停的 Codex 池账号和受支持的 Anthropic OAuth 账号可选择「状态正常时恢复」。如果最新用量检查失败，界面会说明账号仍处于暂停状态的原因。你也可以手动选择「恢复」。
+- 打开已保存账号的「显示更多操作」中的「配额历史」，或展开账号池下方的「账号池窗口」，即可按需读取缓存记录。这些操作不消耗配额，比较五小时窗口也不会安排自动激活。
+
 ## 仪表盘如何与代理通信
 
 GUI 是代理 JSON 管理 API 之上的轻量客户端。常用 endpoint 包括：
@@ -233,7 +241,7 @@ GUI 是代理 JSON 管理 API 之上的轻量客户端。常用 endpoint 包括�
 | `GET /api/key-providers` · `GET /api/oauth/providers` | 读取 API key 和 OAuth provider 目录。 |
 | `POST /api/oauth/login` · `GET /api/oauth/status` | 启动 provider OAuth 流程并轮询完成状态。 |
 | `GET /api/codex-auth/accounts?refresh=1` | 列出主账号与池账号、强制刷新配额，并返回主账号的 `hasCredential` / terminal `needsReauth` 状态。 |
-| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/codex-auth/failover` | 选择下一次请求使用的账号并配置账号池路由。 |
+| `PUT /api/codex-auth/active` · `PUT /api/codex-auth/auto-switch` · `PUT /api/pool/settings` | 选择下一次请求使用的账号并配置账号池路由。 |
 | `GET /api/codex-auth/active` · `PUT /api/codex-auth/accounts/priority` | 读取实际生效的账号（含表示是否固定的 `pinned` 和指明被固定账号的 `pinnedAccountId`），并设置单个账号的选择顺序。 |
 | `POST /api/codex-auth/login` · `GET /api/codex-auth/login-status` | 通过浏览器登录添加池账号。 |
 | `GET /api/logs?tail=50&limit=20&offset=0&provider=...&status=5xx` | 使用 tail、provider、精确状态码或状态类别筛选近期请求元数据。`limit`/`offset` 从最新一行向前分页（`offset=0` 为最新一页）。响应为 `{ timeZone, generatedAt, total, logs }`，其中 `total` 为分页前的匹配行数。 |

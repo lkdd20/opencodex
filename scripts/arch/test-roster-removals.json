@@ -1,6 +1,101 @@
 {
   "removals": [
     {
+      "name": "\"namespace bootstrap \" + [ \"round-trips a published home and preserves accounts and unknown fields\", \"fails the round-trip contract when a transition drops an unknown field\", \"checks preservation after current before a later engine can restore it\", \"ignores object key order while checking preserved JSON\", \"rejects a server that exits before the driver sends SIGTERM\", \"bounds a readiness probe that never replies\", \"refuses a future state format with identical bytes and SHA-256\", \"requires an engine refusal before returning a future-format refusal\", \"rejects a refusal that changes only the isolated root mode\", \"rejects a real user home before materializing or starting anything\", \"strictly rejects a duplicate key and a non-future format in a home case\", \"rejects port 10100 at the driver boundary\", ].join(\" | \")",
+      "reason": "the namespace bootstrap became a literal batch-safe wrapper so filtered runs execute the selected PH-12 case in the loopback namespace"
+    },
+    {
+      "name": "runs PH-12 live cases in a loopback-only namespace",
+      "reason": "the namespace bootstrap became a normal dynamic wrapper test so filtered runs execute the selected PH-12 case in the loopback namespace"
+    },
+    {
+      "name": "account reset-credits --credit-id > a missing receipt or confirmed route on an old server never falls back to a spend",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt.",
+      "replacedBy": "account reset-credits --credit-id > an old server missing the receipt fails confirmed inspection after one GET"
+    },
+    {
+      "name": "account reset-credits --credit-id > an older server's 404 on consume-selected fails without a generic consume",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt."
+    },
+    {
+      "name": "account reset-credits --credit-id > inspection can require a receipt and both confirmed spend modes use its dedicated route",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt.",
+      "replacedBy": "account reset-credits --credit-id > confirmed inspection requires a receipt and never authorizes a spend"
+    },
+    {
+      "name": "account reset-credits --credit-id > omitting the flag keeps the legacy route and payload with no creditId key",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt."
+    },
+    {
+      "name": "account reset-credits --credit-id > the credit id goes to consume-selected as creditId, beside operationId",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt.",
+      "replacedBy": "account reset-credits --credit-id > a complete selected credit request fails before dispatch"
+    },
+    {
+      "name": "conversation digest and preimage use the existing owner, including alias spelling",
+      "reason": "CLI-10 removes the conversationId spelling. The canonical filter still sends conversationId.",
+      "replacedBy": "conversation digest and preimage use the existing owner, including inline and split values"
+    },
+    {
+      "name": "declared agent and routing workflows > $key drives the declared owner with explicit clear semantics",
+      "reason": "CLI-10 moves cap writes to the canonical effort command.",
+      "replacedBy": "declared agent and routing workflows > effort set writes the main cap and clears the subagent cap in one request"
+    },
+    {
+      "name": "ocx account CLI (issue #180 matrix) > account reset-credits --operation-id > R7-a: the id reaches the consume body verbatim",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt.",
+      "replacedBy": "ocx account CLI (issue #180 matrix) > account reset-credits --operation-id > reset credit spending is refused with or without a retry identity"
+    },
+    {
+      "name": "ocx account CLI (issue #180 matrix) > account reset-credits --operation-id > R7-b: omitting the flag omits the key, not sends undefined",
+      "reason": "CLI-10 removes CLI credit redemption. Inspection stays read-only even with a receipt."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > `#6897 an unrecognized 200 code ${JSON.stringify(body)} fails closed with the recovery id`",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending.",
+      "count": 2
+    },
+    {
+      "name": "ocx account grok-reset-coupons > `${code} keeps the client-minted operation id without another POST`",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending.",
+      "count": 4
+    },
+    {
+      "name": "ocx account grok-reset-coupons > `an unconfirmed 200 ${JSON.stringify(body)} keeps the recovery id`",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending.",
+      "count": 7
+    },
+    {
+      "name": "ocx account grok-reset-coupons > a changed operation preserves its client-minted recovery id without another POST",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > a ledger refusal without an operation id stays a plain error",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > a lost response retains its client-minted operation id without another POST",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > a replayed refusal is reported as a failure, not a redemption",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > an uncertain response prints the same operation id instead of encouraging a new spend",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending."
+    },
+    {
+      "name": "ocx account grok-reset-coupons > consume mints a stable operation id before sending",
+      "reason": "CLI-10 removes coupon redemption and operation recovery from the CLI. The dashboard owns spending.",
+      "replacedBy": "ocx account grok-reset-coupons > complete coupon spend requests are rejected before choosing an account or sending"
+    },
+    {
+      "name": "ocx logs --conversation > both spellings build the same conversationId query",
+      "reason": "CLI-10 removes the conversationId spelling. The canonical filter still sends conversationId.",
+      "replacedBy": "ocx logs --conversation > the conversation flag builds the conversationId query"
+    },
+    {
       "name": "codex-app-server dynamic tools > only delivered batches use park capacity and simultaneous delivery overflow interrupts the last turn",
       "reason": "PR #10388 reserves capacity before surfacing a call so delivery cannot orphan a client-visible batch.",
       "replacedBy": "codex-app-server dynamic tools > concurrent deliveries reserve the last slot before either client can see a call"
@@ -248,6 +343,216 @@
       "replacedBy": "ocx account listing health and next actions > empty native profile list names the register step that add needs first"
     },
     {
+      "name": "Anthropic account pool strategy management API > GET /api/oauth/accounts/pool surfaces strategy defaults",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > GET /api/pool/settings surfaces strategy defaults"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > PATCH with provider+strategy omits enabled and keeps current enabled",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > PUT with provider+strategy omits enabled and keeps current enabled"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > PUT /api/oauth/accounts/pool accepts strategy and stickyLimit; GET reflects them",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > PUT /api/pool/settings accepts strategy and stickyLimit; GET reflects them"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > PUT /api/oauth/accounts/pool rejects invalid stickyLimit",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > PUT /api/pool/settings rejects invalid stickyLimit"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > PUT /api/oauth/accounts/pool rejects invalid strategy",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > PUT /api/pool/settings rejects invalid strategy"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > PUT /api/oauth/accounts/pool rejects non-object JSON bodies with 400",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > PUT /api/pool/settings rejects non-object JSON bodies with 400"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > both Anthropic settings writers preserve, replace and clear model routes",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > Anthropic settings preserve, replace and clear model routes"
+    },
+    {
+      "name": "Anthropic account pool strategy management API > both settings GETs flag malformed stored Anthropic routes without treating them as valid",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Anthropic account pool strategy management API > pool settings flag malformed stored Anthropic routes without treating them as valid"
+    },
+    {
+      "name": "Codex account pool strategy management API > PATCH /api/codex-auth/pool-strategy accepts round-robin",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Codex account pool strategy management API > PUT /api/pool/settings accepts round-robin"
+    },
+    {
+      "name": "Codex account pool strategy management API > PUT /api/codex-auth/pool-strategy accepts valid values and mutates runtime",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Codex account pool strategy management API > PUT /api/pool/settings accepts valid values and mutates runtime"
+    },
+    {
+      "name": "Codex account pool strategy management API > PUT /api/codex-auth/pool-strategy rejects invalid stickyLimit",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Codex account pool strategy management API > PUT /api/pool/settings rejects invalid stickyLimit"
+    },
+    {
+      "name": "Codex account pool strategy management API > PUT /api/codex-auth/pool-strategy rejects invalid strategy",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Codex account pool strategy management API > PUT /api/pool/settings rejects invalid strategy"
+    },
+    {
+      "name": "Codex account pool strategy management API > PUT /api/codex-auth/pool-strategy rejects non-object JSON bodies with 400",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Codex account pool strategy management API > PUT /api/pool/settings rejects non-object JSON bodies with 400"
+    },
+    {
+      "name": "Kiro reads least-loaded and maxConcurrentPerAccount in both DTOs",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "Kiro reads least-loaded and maxConcurrentPerAccount in the unified DTO"
+    },
+    {
+      "name": "both B pool writers persist nested settings and preserve A",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "B pool writes persist nested settings and preserve A"
+    },
+    {
+      "name": "codex-auth API > GET /api/codex-auth/quota returns stored quotas",
+      "reason": "Phase 100 CLI-4 removes the stored quota and disabled import routes. The retired route tests require 404 and no write."
+    },
+    {
+      "name": "codex-auth API > POST /api/codex-auth/accounts disables manual import by default before writing credentials",
+      "reason": "Phase 100 CLI-4 removes the stored quota and disabled import routes. The retired route tests require 404 and no write."
+    },
+    {
+      "name": "codex-auth API > POST /api/codex-auth/accounts ignores the legacy opt-in and performs no work",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "codex-auth API > retired manual import falls through without work even with the old opt-in"
+    },
+    {
+      "name": "codex-auth API > POST /api/codex-auth/accounts ignores the legacy opt-in before parsing JSON",
+      "reason": "Phase 100 CLI-4 removes the stored quota and disabled import routes. The retired route tests require 404 and no write."
+    },
+    {
+      "name": "generic OAuth pool-settings contract (#695) > GET/PUT round-trip for a generic OAuth provider; api-key providers and bad values get 400",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "generic OAuth pool-settings contract (#695) > GET/PUT round-trip and explicit clearing for a generic OAuth provider"
+    },
+    {
+      "name": "generic OAuth pool-settings contract (#695) > a successful generic write with a null body reports unknown settings",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "generic OAuth pool-settings contract (#695) > a generic write with a null receipt is unconfirmed"
+    },
+    {
+      "name": "generic OAuth pool-settings contract (#695) > api-key providers are still refused before any request",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "generic OAuth pool-settings contract (#695) > generic writes report the confirmed DTO, not the requested threshold",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "generic OAuth pool-settings contract (#695) > generic writes refuse a threshold the server did not confirm"
+    },
+    {
+      "name": "generic OAuth pool-settings contract (#695) > strategy on google-antigravity goes to the shared pool route with the provider key",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "legacy pool contract goldens (#wp5) > GET /api/oauth/accounts/pool answers exactly the anthropic shape",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "legacy pool contract goldens (#wp5) > PUT /api/codex-auth/auto-switch answers exactly { ok: true }",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "unified pool-settings contract (#695 wp5c) > PUT /api/codex-auth/auto-switch answers exactly { ok: true }"
+    },
+    {
+      "name": "legacy pool contract goldens (#wp5) > PUT /api/codex-auth/pool-strategy answers exactly its three keys",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "legacy pool contract goldens (#wp5) > PUT /api/oauth/accounts/pool answers exactly the anthropic shape",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "legacy pool contract goldens (#wp5) > a bad strategy and a bad stickyLimit are rejected identically on every kind, with one null exception",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "management routes that read a body > %s %s refuses a body that is not an object, and starts nothing",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "management routes that read a body > %s %s refuses a body that is too large or too complex",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "ocx account quota > --json is the stored snapshot, and an empty or malformed one is said plainly",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "ocx account quota > rejects an unrelated or malformed snapshot"
+    },
+    {
+      "name": "ocx account quota > prints one row per stored reading, escaped, from one GET",
+      "reason": "Phase 100 CLI-4/5 moves this assertion to the unified management contract.",
+      "replacedBy": "ocx account quota > defaults to passive and refresh filters the unified output by provider"
+    },
+    {
+      "name": "ocx account strategy / sticky > a bare invocation READS and never writes",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky > an invalid value is NOT rejected client-side; the server's 400 is surfaced",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky > strategy and sticky share one write route",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky > the APPLIED value is echoed, not the requested one",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky on the anthropic pool > --json uses pool-neutral key names so a consumer need not branch on which pool answered",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky on the anthropic pool > a bare read uses the pool route with provider in the query, not the codex active route",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky on the anthropic pool > a provider without an OAuth pool is refused WITHOUT a round-trip",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky on the anthropic pool > a write carries the MANDATORY provider key alongside the field",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "ocx account strategy / sticky on the anthropic pool > the codex pool keeps its own prefixed keys mapped onto the same neutral output",
+      "reason": "Phase 100 CLI-5 retires the duplicate strategy and sticky commands. The pool policy tests exercise the unified flags."
+    },
+    {
+      "name": "unified pool-settings contract (#695 wp5c) > `${endpoint} adopts saved state after real post-rename bookkeeping failure`",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "unified pool-settings contract (#695 wp5c) > `${endpoint} confirms an untyped post-publication mutation failure against disk`",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "unified pool-settings contract (#695 wp5c) > `${endpoint} never calls a conflicting published pool saved`",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "unified pool-settings contract (#695 wp5c) > `${endpoint} rejects pre-publication failure without changing disk or live state`",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
+      "name": "unified pool-settings contract (#695 wp5c) > `${endpoint} returns reload-required unknown state when publication cannot be confirmed`",
+      "reason": "Phase 100 CLI-5 removes the legacy pool endpoints and their response goldens. Unified PUT validation and publication remain covered."
+    },
+    {
       "name": "Mistral Vibe ACP pure parts > a route a routing profile chose is refused even for a local, interactive caller",
       "reason": "PR #10349 covers default-open Vibe delegation alongside the restricted behavior and tool lockdown.",
       "replacedBy": "Mistral Vibe ACP pure parts > a route a routing profile chose is allowed by default (D7) and refused when restricted"
@@ -286,6 +591,44 @@
       "name": "mistral-vibe-acp configuration (#9569) > never an unattended target: subagent fallback, subagent default, auto compaction, memory or shadow calls",
       "reason": "PR #10349 covers default-open Vibe delegation alongside the restricted behavior and tool lockdown.",
       "replacedBy": "mistral-vibe-acp configuration (#9569) > with the Vibe provider opt-out > never an unattended target: subagent fallback, subagent default, auto compaction, memory or shadow calls"
+    },
+    {
+      "name": "Codex auth context > pool token failure marks reauth and throws before fallback",
+      "reason": "renamed: a failure that cannot name a credential generation no longer quarantines the whole account, because the mark would outlive the login that replaces the credential",
+      "replacedBy": "Codex auth context > a missing pool credential throws before fallback without quarantining a later login"
+    },
+    {
+      "name": "codex-auth API > a dead pool grant is probed again after an explicit refresh command or a new credential",
+      "reason": "renamed: a grant the token endpoint refused is never sent again, not even by an explicit refresh command",
+      "replacedBy": "codex-auth API > a dead pool grant is sent again only after a new credential, never by an explicit refresh command"
+    },
+    {
+      "name": "a directory with its own index.html is served as a separate app with the session bootstrap",
+      "reason": "retired in D15: the Classic dashboard was deleted and legacy routes now redirect to the modern dashboard"
+    },
+    {
+      "name": "check:i18n unified gate > preserves classic baseline entries when shrinking without --include-classic and scans classic when enabled",
+      "reason": "retired in D15: the Classic dashboard and its opt-in i18n scan were deleted"
+    },
+    {
+      "name": "featured roster window > both dashboards offer the slots the proxy keeps",
+      "reason": "renamed in D15: the Classic dashboard was deleted, leaving one dashboard",
+      "replacedBy": "featured roster window > the dashboard offers the slots the proxy keeps"
+    },
+    {
+      "name": "index.html and classic/index.html boot scripts set <html lang> exactly like detectInitial()",
+      "reason": "renamed in D15: the Classic boot page was deleted and the modern boot page now covers the contract",
+      "replacedBy": "index.html boot script sets <html lang> exactly like detectInitial()"
+    },
+    {
+      "name": "reachability > tests and the classic dashboard do not make a module reachable",
+      "reason": "renamed in D15: the Classic dashboard was deleted and the reachability guard now covers tests",
+      "replacedBy": "reachability > tests do not make a module reachable"
+    },
+    {
+      "name": "startup health UI decisions > confirmed absent supervision reaches both dashboard editions and their recovery guidance",
+      "reason": "renamed in D15: the Classic dashboard was deleted and the modern dashboard remains covered",
+      "replacedBy": "startup health UI decisions > confirmed absent supervision reaches the dashboard and its recovery guidance"
     }
   ]
 }
