@@ -30,6 +30,7 @@ const dependencies = {
   process: { argv: [process.execPath, launcher, "update", ...argv], env: process.env, execPath: process.execPath, platform: process.platform, once: process.once.bind(process), exit: code => process.exit(code) },
   createLegacyUpdateSession,
   openLauncherActivation: () => ({ record: {attempt: "fixture"}, release() {}, commit: () => ({to:{root: dirname(launcher)}}) }),
+  selectorRepairHint: () => "fixture repair hint",
   markStateSnapshotSwapped: () => { throw Error("mock transaction has no snapshot"); },
   console, PKG: "@bitkyc08/opencodex", here: dirname(launcher), dirname, join, resolve, fileURLToPath,
   currentPackageVersion: () => "1.0.0", updateTag: () => "latest",
@@ -55,8 +56,14 @@ const dependencies = {
   probeProxyLiveness: () => "dead", hasPendingTeardownIn: () => false,
   acquireOwnershipMutationLease: () => ({ token: "fixture", release: () => trace.push("release") }),
   delegatedOwnershipMutationToken: null,
-  // The launcher imports the synchronous transaction as transactionalNpmUpdateSync.
-  transactionalNpmUpdateSync: () => { trace.push("replacement"); packageReplaced = true; return { ok: true }; },
+  // Preparing and activating have tests of their own. Here they only call the launcher's hooks in order.
+  releaseOpenStages() {}, prepareNpmUpdate: async () => ({ ok: true, prepared: {} }),
+  transactionAdapter: () => ({ runNpm() {}, mayReplacePackage: () => true, deps: {} }),
+  activatePreparedNpmUpdate: async ({ stopRuntime, swap }) => {
+    await stopRuntime({ stops: 0, version: "99.0.0", live: { version: "1.0.0" } });
+    const result = await swap({});
+    return { ok: result.ok, runtime: "stopped", swap: result };
+  },
   transactionalNpmUpdateAsync: async () => { trace.push("replacement"); packageReplaced = true; return { ok: true }; },
   manualUpdateFailureGuidance, npmUpdateFailureGuidance,
   probeInstallDirectoryWritable: dir => ({ ok: true, dir, code: null, systemDir: false, message: null }),

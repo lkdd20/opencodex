@@ -2,7 +2,9 @@
 // security boundary or completeness proof. Runtime mutation guards enforce authority.
 import { orchestratedChildReview } from "./update-review-orchestrated-child";
 import { orchestratedEntryReview } from "./update-review-orchestrated-entry";
+import { npmPrepareReview } from "./update-review-npm-prepare";
 import { rollbackReview } from "./update-review-rollback";
+import { selectorReview } from "./update-review-selector";
 import { signedSupplyReview } from "./update-review-signed-supply";
 import { mergeStaticImports } from "./update-review-table";
 
@@ -14,7 +16,9 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     'import { isOrchestratedUpdateArgv, parseOrchestratedUpdateArgs, parseOrchestratedChildArgs } from "../src/update/orchestrated-arguments.mjs";',
     'import { createLegacyUpdateSession, createOrchestratedChildSession, decodeOrchestratedExpect } from "../src/update/orchestrated-session.mjs";',
     'import { matchesOrchestratedPnpmOwner } from "../src/update/orchestrated-pnpm.mjs";',
-    'import { createUpdatePlanToken } from "../src/update/orchestrated-token.mjs";',
+    'import { createUpdatePlanToken, planAfterOwnRestart } from "../src/update/orchestrated-token.mjs";',
+    // Reads whether the proxy serving after a direct start is the process that start created.
+    'import { readParentPid } from "../src/update/supervised-recovery.mjs";',
     // The orchestration driver starts an independently admitted update child.
     'import { applyNodeOrchestratedUpdate } from "../src/update/orchestrated-node-driver.mjs";',
     'import { orchestratedUpdateStderrLine } from "../src/update/orchestrated-stderr.mjs";',
@@ -59,9 +63,14 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { hasPendingTeardownIn } from \"../src/config/pending-teardown-names.mjs\";",
     "import { npmCachePreflightFailureMessage, resolveNpmCachePath, runNpmCachePreflight, } from \"../src/update/npm-cache-preflight.mjs\";",
     "import { handoffWindowsTrayForUpdate, planWindowsTrayUpdate, windowsTrayStopConfirmed } from \"../src/update/tray-update-plan.mjs\";",
-    "import { launcherUsableAfterNpmUpdate, transactionalNpmUpdate as transactionalNpmUpdateSync, transactionalNpmUpdateAsync } from \"../src/update/transactional-install.mjs\";",
-    'import { openManagedActivation } from "../src/update/managed-activation.mjs";',
+    "import { launcherUsableAfterNpmUpdate, transactionalNpmUpdateAsync } from \"../src/update/transactional-install.mjs\";",
+    // Writes only into a stage of its own, and gets no hook that could stop or replace anything.
+    'import { prepareNpmUpdate, releaseOpenStages } from "../src/update/npm-prepare.mjs";',
+    // The launcher's hooks authorize the stop, the restart and every rename.
+    'import { activatePreparedNpmUpdate, transactionAdapter } from "../src/update/npm-activate.mjs";',
+    'import { openManagedActivation, settleManagedActivation } from "../src/update/managed-activation.mjs";',
     "import { openLauncherActivation, restorePending, runLauncherUpdateStartup, updateContention } from \"../src/update/launcher-update-flow.mjs\";",
+    "import { selectorRepairHint } from \"../src/update/selector-install.mjs\";",
     // Rollback of an npm swap whose new version did not start; the caller authorizes the live rename.
     'import { settleFailedStart } from "../src/update/update-rollback.mjs";',
     'import { createNpmStateSnapshotIfAllowed, interruptedRestoreRefusal, markStateSnapshotSwapped, npmRollbackFailure, startAuthorizer } from "../src/update/npm-state-snapshot.mjs";',
@@ -87,6 +96,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { freshServingPid, hasRestartableServiceManager, readParentPid, readServiceManagerPid, restartServiceManagerJob, supervisionVerdict, unsettledManagerWarning, unsupervisedRuntimeWarning, } from \"./supervised-recovery.mjs\";",
   ],
   "src/update/managed-activation.mjs": [
+    "import { settleRecordedSnapshot } from \"./state-snapshot.mjs\";",
     "import { lstatSync, readFileSync, readlinkSync, realpathSync } from \"node:fs\";",
     "import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from \"node:path\";",
     "import { acquireActivationLock, beginActivationJournal, createUpdateRecord, readActivationJournal, transitionActivationJournal } from \"./activation-journal.mjs\";",
@@ -109,7 +119,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { chooseLkgName, clearRestorable, durableMove, externalInstallDecision, failedPath, lkgName, markRestorable, observedInstallIdentity, rollbackTwoAction, syncDirectories, syncFiles } from \"./lkg.mjs\";",
     "import { bootRestoreProbe, listUpdateBackups, readSwapState, renameWithRetry, verifyInstallTree, writeRecoveryMarker } from \"./transactional-install.mjs\";",
     "import { isUpdateInFlight, inspectUpdateMarker, inspectUpdateSyncMutex, parentOwnsUpdateMutex, updateMutexAgeMs } from \"./sync-update-mutex.mjs\";",
-    "import { asksForHelp, checkNpmStateSnapshot, effectiveCodexHome, interruptedSnapshot, previousPackageMayReturn, settleActivationSnapshot } from \"./npm-state-snapshot.mjs\";",
+    "import { asksForHelp, checkNpmStateSnapshot, effectiveCodexHome, interruptedSnapshot, previousPackageMayReturn, settleRecordedSnapshot, UNMOVED } from \"./npm-state-snapshot.mjs\";",
     "import { inspectStateRestore, restoreState } from \"./state-restore.mjs\";",
     "import { snapshotPath } from \"./state-snapshot.mjs\";",
     "import { guardedRenameSync, ownedArtifactRm, ownedArtifactRmAsync } from \"./mutation-guard.mjs\";",
@@ -160,7 +170,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     'import { runWindowsInstallerSync } from "./npm-install.mjs";',
     // Formatting only: recovery guidance for a refusal by a witnessless update marker (#8524).
     'import { staleUpdateMarkerHint } from "./sync-update-mutex.mjs";',
-    'import { openManagedActivation } from "./managed-activation.mjs";',
+    'import { openManagedActivation, settleManagedActivation } from "./managed-activation.mjs";',
     "import { updateContention } from \"./launcher-update-flow.mjs\";",
     "import { guardedRun, guardedSpawn, guardedSpawnSync } from \"./mutation-guard.mjs\";",
     "import { probeSpawn, probeSpawnSync } from \"./mutation-guard.mjs\";",
@@ -520,7 +530,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { chmodSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from \"node:fs\";",
     "import { spawnSync } from \"node:child_process\";",
     "import { spawnSync } from \"node:child_process\";",
-    "import { basename, dirname, isAbsolute, join, relative, resolve, sep } from \"node:path\";",
+    "import { basename, dirname, isAbsolute, join, relative, resolve, sep, toNamespacedPath } from \"node:path\";",
     "import { trustedWindowsSystemDirectory } from \"../service/desktop-supervision.mjs\";",
     "import { parseUpdateContract } from \"./state-compatibility.mjs\";",
     "import { PRE_CONTRACT_READS } from \"./pre-contract-stores.mjs\";",
@@ -530,7 +540,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { createHash, randomUUID } from \"node:crypto\";",
     "import { chmodSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from \"node:fs\";",
     "import { spawnSync } from \"node:child_process\";",
-    "import { basename, dirname, isAbsolute, join, resolve, sep } from \"node:path\";",
+    "import { basename, dirname, isAbsolute, join, resolve, sep, toNamespacedPath } from \"node:path\";",
     "import { trustedWindowsSystemDirectory } from \"../service/desktop-supervision.mjs\";",
     "import { PRE_CONTRACT_HOME } from \"./pre-contract-stores.mjs\";",
     "import { RESTORABLE_STATE_STORES, SNAPSHOT_FENCE_FILENAME, SNAPSHOT_RECEIPT_FILENAME } from \"./state-snapshot-registry.mjs\";",
@@ -547,7 +557,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
   ],
   "src/update/npm-state-snapshot.mjs": [
     'export { interruptedSnapshot } from "./state-restore.mjs";',
-    'export { settleActivationSnapshot } from "./state-snapshot.mjs";',
+    'export { settleActivationSnapshot, settleRecordedSnapshot, UNMOVED } from "./state-snapshot.mjs";',
     "import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from \"node:fs\";",
     "import { homedir } from \"node:os\";",
     "import { basename, dirname, join, resolve } from \"node:path\";",
@@ -578,7 +588,7 @@ const baseStaticImports: Readonly<Record<string, readonly string[]>> = {
     "import { dirname, isAbsolute } from \"node:path\";"
   ]
 };
-export const updateStaticImports = mergeStaticImports(baseStaticImports, orchestratedEntryReview.staticImports, orchestratedChildReview.staticImports, signedSupplyReview.staticImports, rollbackReview.staticImports);
+export const updateStaticImports = mergeStaticImports(baseStaticImports, orchestratedEntryReview.staticImports, orchestratedChildReview.staticImports, signedSupplyReview.staticImports, rollbackReview.staticImports, selectorReview.staticImports, npmPrepareReview.staticImports);
 const baseDeferredImports: readonly string[] = [
   // Read-only identity verification before the child enters mutation.
   'src/update/index.ts:runUpdate:session = createOrchestratedChildSession({ home: getConfigDir(), resultPath: child.resultPath, resultCapability: child.resultCapability, expect, notAfter: child.notAfter, verifyIdentity: async () => (await import("./orchestrated-entry")).verifyOrchestratedChildIdentity(expect, child.version) })',
